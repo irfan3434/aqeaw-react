@@ -250,6 +250,80 @@
   cursor: pointer;
 }
 
+/* --------------------------------------------------------------------------
+   "Do you want to add another achievement?" — the gate before submitting.
+   Applicants were sending the form once per achievement rather than putting
+   all of them in a single submission, which split one person across records.
+   -------------------------------------------------------------------------- */
+.moreSection {
+  width: 100%;
+  margin: 20px 0;
+  padding: 16px 18px;
+  box-sizing: border-box;
+  border: 1px solid rgba(196, 162, 30, 0.45);
+  border-radius: 8px;
+  background-color: rgba(196, 162, 30, 0.08);
+}
+
+.applyForm .moreQuestion {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: bold;
+  color: #ffcb00;
+  text-align: start;
+}
+
+.applyForm .moreWhy {
+  margin: 6px 0 0;
+  font-size: 0.85rem;
+  font-weight: 400;
+  color: #d8e4f0;
+  line-height: 1.5;
+  text-align: start;
+}
+
+.moreOptions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.applyForm .moreOptions label {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+/* The same trap as the affiliation radios: .applyForm input sets width:100%,
+   which stretches a radio across the row and shoves its label off the edge. */
+.applyForm .moreOptions input[type='radio'] {
+  flex: 0 0 auto;
+  width: 16px;
+  min-width: 16px;
+  height: 16px;
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  box-shadow: none;
+  accent-color: #c4a21e;
+  cursor: pointer;
+}
+
+.applyForm .moreMaxNote {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: #8fe3ae;
+  text-align: start;
+}
+
 .radioOptions {
   margin-top: 10px;
   padding-left: 20px;

@@ -151,6 +151,12 @@ interface Content {
   err_age: string
   err_name: string
   err_affiliation: string
+  more_q: string
+  more_why: string
+  more_yes: string
+  more_no: string
+  more_max: string
+  blocked_more: string
   optional_suffix: string
   nda_hint: string
   blocked_words: string
@@ -238,6 +244,14 @@ const content: Record<'en' | 'ar', Content> = {
     err_age: 'Enter an age between 1 and 120.',
     err_name: 'Enter the full name using letters only.',
     err_affiliation: 'Choose an affiliation — Al-Saraa or Tahamah.',
+    more_q: 'Do you want to add another achievement?',
+    more_why:
+      'Add all of your works to this one form. Please do not fill in the form again to send another achievement.',
+    more_yes: 'Yes, add another achievement',
+    more_no: 'No, my achievements are complete',
+    more_max: 'You have added the maximum of 4 achievements.',
+    blocked_more:
+      'Answer whether you want to add another achievement to enable the Submit button.',
     optional_suffix: ' (optional)',
     nda_hint:
       'Tick this box to enable the Submit Application button. You cannot submit until you confirm you have read the agreement.',
@@ -324,6 +338,13 @@ const content: Record<'en' | 'ar', Content> = {
     err_age: 'أدخل عمرًا بين 1 و 120.',
     err_name: 'أدخل الاسم كاملًا بالحروف فقط.',
     err_affiliation: 'اختر الانتماء — السرة أو تهامة.',
+    more_q: 'هل تريد إضافة إنجاز آخر؟',
+    more_why:
+      'أضف جميع أعمالك في هذا النموذج. من فضلك لا تملأ النموذج مرة أخرى لإرسال إنجاز إضافي.',
+    more_yes: 'نعم، أضف إنجازًا آخر',
+    more_no: 'لا، انتهيت من إضافة إنجازاتي',
+    more_max: 'لقد أضفت الحد الأقصى من الإنجازات (4).',
+    blocked_more: 'أجب عن سؤال إضافة إنجاز آخر لتفعيل زر الإرسال.',
     optional_suffix: ' (اختياري)',
     nda_hint:
       'فعّل هذا المربع ليصبح زر «تقديم الطلب» متاحًا. لا يمكن إرسال الطلب قبل تأكيد قراءة الاتفاقية.',
@@ -391,6 +412,23 @@ const [orgAchievements, setOrgAchievements] = useState<Achievement[]>(() => [new
 
   // NDA + submit
   const [ndaChecked, setNdaChecked] = useState(false)
+
+  /**
+   * "Do you want to add another achievement?" — must be answered before the
+   * form can be sent.
+   *
+   * Applicants were filling the form in two or three times, once per
+   * achievement, instead of putting all of them in one submission, which left
+   * the same person spread across several records. Asking the question at the
+   * end, and holding the Submit button until it is answered, makes adding
+   * another achievement the obvious path rather than starting over.
+   *
+   * Answering "yes" adds the next achievement and clears the answer, so the
+   * question is put again for the round after it. Only "no" — or reaching the
+   * four-achievement ceiling — releases the button.
+   */
+  const [wantsMore, setWantsMore] = useState<'' | 'yes' | 'no'>('')
+  const [focusNewAchievement, setFocusNewAchievement] = useState(false)
   const [ndaModalOpen, setNdaModalOpen] = useState(false)
 
   // ---------- Refs ----------
@@ -424,8 +462,18 @@ const [orgAchievements, setOrgAchievements] = useState<Achievement[]>(() => [new
     [activeAchievements]
   )
 
+  const atMaxAchievements = activeAchievements.length >= MAX_ACHIEVEMENTS
+
+  /** At the ceiling there is nothing left to ask, so the question steps aside. */
+  const moreAnswered = atMaxAchievements || wantsMore === 'no'
+
   const isSubmitEnabled =
-    ndaChecked && isWordCountValid && isFileSizeValid && !isSubmitting && !submitSuccess
+    ndaChecked &&
+    moreAnswered &&
+    isWordCountValid &&
+    isFileSizeValid &&
+    !isSubmitting &&
+    !submitSuccess
 
   /**
    * Why the button is greyed out, in the applicant's words.
@@ -435,11 +483,13 @@ const [orgAchievements, setOrgAchievements] = useState<Achievement[]>(() => [new
    */
   const blockedReason = !ndaChecked
     ? t.nda_hint
-    : !isWordCountValid
-      ? t.blocked_words
-      : !isFileSizeValid
-        ? t.blocked_file
-        : ''
+    : !moreAnswered
+      ? t.blocked_more
+      : !isWordCountValid
+        ? t.blocked_words
+        : !isFileSizeValid
+          ? t.blocked_file
+          : ''
 
   // ---------- Per-field validation ----------
   const clearError = (name: string) =>
@@ -601,6 +651,31 @@ const [orgAchievements, setOrgAchievements] = useState<Achievement[]>(() => [new
     el.focus({ preventScroll: true })
   }, [errorSeq])
 
+  // ---------- Take the applicant to the achievement they just asked for ----------
+  // The new block is added below the question, so without this it opens off
+  // screen and answering "yes" looks like it did nothing.
+  useEffect(() => {
+    if (!focusNewAchievement) return
+    const selector =
+      formType === 'personal'
+        ? 'input[name="achievementTitle[]"]'
+        : 'input[name="achievementTitleOrg[]"]'
+    const inputs = formRef.current?.querySelectorAll<HTMLInputElement>(selector)
+    const last = inputs?.[inputs.length - 1]
+    if (last) {
+      last.scrollIntoView({ behavior: 'smooth', block: 'center' })
+      last.focus({ preventScroll: true })
+    }
+    setFocusNewAchievement(false)
+  }, [focusNewAchievement, formType])
+
+  // ---------- Switching form type starts the question over ----------
+  // The two forms keep separate achievement lists, so an answer about one
+  // says nothing about the other.
+  useEffect(() => {
+    setWantsMore('')
+  }, [formType])
+
   // ---------- Esc closes NDA modal ----------
   useEffect(() => {
     if (!ndaModalOpen) return
@@ -640,6 +715,8 @@ const updateAchievement = (
 const removeAchievement = (list: 'personal' | 'org', id: number) => {  // was: string
   const setter = list === 'personal' ? setAchievements : setOrgAchievements
   setter((prev) => prev.filter((a) => a.id !== id))
+  // The set of achievements changed, so a previous "no" no longer stands.
+  setWantsMore('')
 }
 
   const handleDescriptionChange =
@@ -715,6 +792,34 @@ const removeAchievement = (list: 'personal' | 'org', id: number) => {  // was: s
     const current = list === 'personal' ? achievements : orgAchievements
     if (current.length >= MAX_ACHIEVEMENTS) return
     setter([...current, newAchievement()])
+    // Whichever route added it — the question or the button beneath the
+    // achievements — the question has to be put again for the next round.
+    setWantsMore('')
+  }
+
+  /** "Do you want to add another achievement?" */
+  const answerWantsMore = (answer: 'yes' | 'no') => {
+    if (answer === 'yes') {
+      if (atMaxAchievements) return
+      addAchievement(formType === 'personal' ? 'personal' : 'org')
+      setFocusNewAchievement(true)
+      return
+    }
+
+    // Someone can answer "yes" more than once, change their mind and answer
+    // "no" with those blocks still untouched. Every trailing empty one goes,
+    // not just the last: leaving even one behind fails validation on submit,
+    // for a field the applicant never asked for and cannot see the point of.
+    // Only completely untouched blocks qualify, and the first always stays.
+    const setter = formType === 'personal' ? setAchievements : setOrgAchievements
+    setter((prev) => {
+      const untouched = (a: Achievement) =>
+        !a.title.trim() && !a.description.trim() && !a.file
+      let end = prev.length
+      while (end > 1 && untouched(prev[end - 1])) end -= 1
+      return end === prev.length ? prev : prev.slice(0, end)
+    })
+    setWantsMore('no')
   }
 
 
@@ -1412,6 +1517,53 @@ const removeAchievement = (list: 'personal' | 'org', id: number) => {  // was: s
               </div>
             </div>
           )}
+
+          {/*
+            Asked for both forms, which each keep their own achievements, and
+            placed after them so it reads as the last thing before sending.
+          */}
+          <div
+            className={styles.moreSection}
+            role="group"
+            aria-labelledby="more-achievements-label"
+          >
+            {atMaxAchievements ? (
+              <p className={styles.moreMaxNote} role="status">
+                {t.more_max}
+              </p>
+            ) : (
+              <>
+                <p id="more-achievements-label" className={styles.moreQuestion}>
+                  {t.more_q}
+                </p>
+                <p className={styles.moreWhy}>{t.more_why}</p>
+                <div className={styles.moreOptions}>
+                  <label htmlFor="more-yes">
+                    <input
+                      type="radio"
+                      id="more-yes"
+                      name="wantsMoreAchievements"
+                      value="yes"
+                      checked={wantsMore === 'yes'}
+                      onChange={() => answerWantsMore('yes')}
+                    />
+                    {t.more_yes}
+                  </label>
+                  <label htmlFor="more-no">
+                    <input
+                      type="radio"
+                      id="more-no"
+                      name="wantsMoreAchievements"
+                      value="no"
+                      checked={wantsMore === 'no'}
+                      onChange={() => answerWantsMore('no')}
+                    />
+                    {t.more_no}
+                  </label>
+                </div>
+              </>
+            )}
+          </div>
 
           {/* NDA Section */}
           <div className={styles.ndaSection}>
