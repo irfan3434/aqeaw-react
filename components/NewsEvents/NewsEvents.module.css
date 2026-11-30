@@ -16,255 +16,272 @@
 /* ===== Title ===== */
 .newsSectionTitle {
   font-size: clamp(1.4rem, 3vw, 2rem);
-  margin-bottom: 40px;
+  margin: 0 0 40px;
   color: #1a3f6b;
   font-family: inherit;
   font-weight: 700;
   letter-spacing: -0.01em;
 }
 
-/* ===== Card Container ===== */
-.newsCardContainer {
+/* ===== Timeline =====
+   Vertical, so it carries however many milestones the next version of the
+   schedule brings without needing a different layout. */
+.timeline {
   position: relative;
-  height: 230px;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  margin-bottom: 32px;
-}
-
-/* ===== Event Card (base — hidden state) ===== */
-.newsEventCard {
-  position: absolute;
-  width: 70%;
-  max-width: 560px;
-  background: #c4a21e;
-  border-radius: 14px;
-  padding: 28px 32px;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.15);
-  transition: all 0.7s cubic-bezier(0.4, 0, 0.2, 1);
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 10px;
-
-  /* hidden by default */
-  opacity: 0;
-  filter: blur(6px);
-  transform: scale(0.75) translateX(0);
-  z-index: 0;
-  pointer-events: none;
+  gap: 14px;
+  max-width: 880px;
+  margin: 0 auto;
+  padding: 0;
+  list-style: none;
+  text-align: start;
 }
 
-/* Active card */
-.newsEventCardActive {
-  opacity: 1;
-  filter: blur(0);
-  transform: scale(1) translateX(0) translateY(0);
-  z-index: 10;
-  pointer-events: auto;
-  box-shadow: 0 16px 48px rgba(196, 162, 30, 0.35);
+/* The rail the nodes sit on, running through their centres. */
+.timelineTrack {
+  position: absolute;
+  inset-inline-start: 18px;
+  top: 28px;
+  bottom: 28px;
+  width: 4px;
+  background: rgba(26, 63, 107, 0.14);
+  border-radius: 2px;
+  overflow: hidden;
 }
 
-/* Previous card (left) */
-.newsEventCardPrev {
-  opacity: 0.55;
-  filter: blur(2px);
-  transform: scale(0.88) translateX(-38%) translateY(12px);
-  z-index: 5;
-  pointer-events: none;
+/* Fills down to today. Animated from zero on mount, which is where the
+   movement in this section now lives — it means something, unlike a
+   rotating card. */
+.timelineFill {
+  width: 100%;
+  height: var(--progress, 0%);
+  background: linear-gradient(180deg, #c4a21e, #ffcb00);
+  border-radius: 2px;
+  transition: height 1.2s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-/* Next card (right) */
-.newsEventCardNext {
-  opacity: 0.55;
-  filter: blur(2px);
-  transform: scale(0.88) translateX(38%) translateY(12px);
-  z-index: 5;
-  pointer-events: none;
+/* ===== One milestone ===== */
+.milestone {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 18px;
 }
 
-/* Hidden cards (all others) */
-.newsEventCardHidden {
-  opacity: 0;
-  filter: blur(8px);
-  transform: scale(0.7);
-  z-index: 0;
-  pointer-events: none;
-}
-
-/* ===== Step badge ===== */
-.newsEventBadge {
+.milestoneNode {
+  position: relative;
+  z-index: 1;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
-  background: #1a3f6b;
-  color: #ffcb00;
-  font-size: 0.8rem;
-  font-weight: 700;
-  letter-spacing: 0.05em;
+  width: 40px;
+  height: 40px;
+  margin-top: 8px;
   flex-shrink: 0;
-  box-shadow: 0 2px 8px rgba(26, 63, 107, 0.4);
+  border-radius: 50%;
+  background: #fff;
+  border: 3px solid rgba(26, 63, 107, 0.2);
+  color: #1a3f6b;
+  font-size: 0.85rem;
+  font-weight: 700;
+  transition: background-color 0.3s ease, border-color 0.3s ease, color 0.3s ease;
 }
 
-/* ===== Event Title ===== */
-.newsEventTitle {
-  font-size: clamp(1rem, 2.2vw, 1.35rem);
-  font-family: inherit;
+.milestoneDone .milestoneNode {
+  background: #c4a21e;
+  border-color: #c4a21e;
+  color: #fff;
+}
+
+.milestoneNext .milestoneNode {
+  border-color: #c4a21e;
+  box-shadow: 0 0 0 6px rgba(196, 162, 30, 0.18);
+}
+
+/* ===== Card ===== */
+.milestoneCard {
+  flex: 1;
+  min-width: 0;
+  box-sizing: border-box;
+  background: #fff;
+  border: 1px solid rgba(26, 63, 107, 0.1);
+  border-radius: 12px;
+  padding: 16px 20px 18px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.05);
+  transition: transform 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
+}
+
+.milestone:hover .milestoneCard {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.09);
+}
+
+.milestoneNext .milestoneCard {
+  border-color: rgba(196, 162, 30, 0.55);
+  box-shadow: 0 8px 26px rgba(196, 162, 30, 0.18);
+}
+
+/* Heading on one side, both calendars on the other, so each milestone stays
+   about one line tall and all seven can be taken in at once. */
+.milestoneTop {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.milestoneHeadingWrap {
+  min-width: 0;
+}
+
+.milestoneDates {
+  flex-shrink: 0;
+  text-align: end;
+}
+
+.milestoneTag {
+  display: inline-block;
+  margin-bottom: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(26, 63, 107, 0.08);
   color: #1a3f6b;
-  font-weight: 600;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.milestoneNext .milestoneTag {
+  background: #c4a21e;
+  color: #fff;
+}
+
+.milestoneDone .milestoneTag {
+  background: rgba(196, 162, 30, 0.16);
+  color: #8a7214;
+}
+
+.milestoneHeading {
   margin: 0;
-  line-height: 1.4;
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.35;
+  color: #1a3f6b;
+  font-family: inherit;
+}
+
+.milestoneDate {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 7px;
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: #8a7214;
+  white-space: nowrap;
+}
+
+.milestoneDate svg {
+  flex-shrink: 0;
+}
+
+.milestoneHijri {
+  margin: 3px 0 0;
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: #6b7f94;
+  white-space: nowrap;
+}
+
+.milestoneDetail {
+  margin: 8px 0 0;
+  font-size: 0.85rem;
+  line-height: 1.6;
+  color: #4a5c6e;
+}
+
+/* ===== Footnote ===== */
+.timelineNote {
+  max-width: 760px;
+  margin: 32px auto 0;
+  font-size: 0.8rem;
+  line-height: 1.6;
+  color: #7b8794;
   text-align: center;
 }
 
-/* ===== Divider ===== */
-.newsEventDivider {
-  width: 50px;
-  height: 2px;
-  background: rgba(26, 63, 107, 0.25);
-  border-radius: 2px;
-  flex-shrink: 0;
-}
-
-/* ===== Date ===== */
-.newsEventDate {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  font-size: 1rem;
-  font-family: inherit;
-  color: #1a3f6b;
-  font-weight: 500;
-  margin: 0;
-  opacity: 0.85;
-}
-
-:global(html[lang='ar']) .newsEventDate {
-  flex-direction: row-reverse;
-}
-
-/* ===== Dot indicators ===== */
-.newsDots {
-  display: flex;
-  justify-content: center;
-  gap: 8px;
-  margin-bottom: 20px;
-}
-
-.newsDot {
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: #d4c07a;
-  border: none;
-  cursor: pointer;
-  padding: 0;
-  transition: all 0.3s ease;
-}
-
-.newsDotActive {
-  background: #1a3f6b;
-  transform: scale(1.35);
-}
-
-.newsDot:hover {
-  background: #c4a21e;
-  transform: scale(1.2);
-}
-
-.newsDot:focus-visible {
-  outline: 2px solid #1a3f6b;
-  outline-offset: 3px;
-}
-
-/* ===== Prev / Next arrows ===== */
-.newsArrows {
-  display: flex;
-  justify-content: center;
-  gap: 12px;
-}
-
-.newsArrowBtn {
-  width: 42px;
-  height: 42px;
-  border-radius: 50%;
-  border: 2px solid #c4a21e;
-  background: #fff;
-  color: #1a3f6b;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  transition: all 0.3s ease;
-}
-
-.newsArrowBtn:hover {
-  background: #c4a21e;
-  color: #fff;
-  transform: scale(1.1);
-}
-
-.newsArrowBtn:focus-visible {
-  outline: 2px solid #1a3f6b;
-  outline-offset: 3px;
-}
-
-/* ===== RTL arrow flip ===== */
-:global(html[lang='ar']) .newsArrows {
-  flex-direction: row-reverse;
-}
-
-/* ===== Mobile ===== */
-@media (max-width: 768px) {
+/* ===== Responsive ===== */
+@media (max-width: 767px) {
   .newsSection {
-    padding: 40px 12px 36px;
+    padding: 44px 16px 36px;
   }
 
   .newsSectionTitle {
-    font-size: 1.3rem;
     margin-bottom: 28px;
   }
 
-  .newsCardContainer {
-    height: 200px;
+  .timeline {
+    gap: 12px;
   }
 
-  .newsEventCard {
-    width: 82%;
-    padding: 22px 20px;
-    gap: 8px;
+  .milestone {
+    gap: 12px;
   }
 
-  .newsEventCardPrev {
-    transform: scale(0.85) translateX(-32%) translateY(10px);
+  .timelineTrack {
+    inset-inline-start: 15px;
   }
 
-  .newsEventCardNext {
-    transform: scale(0.85) translateX(32%) translateY(10px);
+  .milestoneNode {
+    width: 34px;
+    height: 34px;
+    font-size: 0.75rem;
+    margin-top: 6px;
   }
 
-  .newsEventTitle {
-    font-size: 1rem;
+  .milestoneCard {
+    padding: 14px 15px 15px;
   }
 
-  .newsEventDate {
-    font-size: 0.9rem;
+  /* The dates drop under the heading rather than being squeezed beside it. */
+  .milestoneTop {
+    flex-direction: column;
+    gap: 6px;
   }
 
-  .newsEventBadge {
-    width: 28px;
-    height: 28px;
-    font-size: 0.72rem;
+  .milestoneDates {
+    text-align: start;
+  }
+
+  .milestoneDate {
+    justify-content: flex-start;
+    white-space: normal;
+  }
+
+  .milestoneHijri {
+    white-space: normal;
+  }
+
+  .milestoneHeading {
+    font-size: 0.95rem;
+  }
+
+  .milestoneDetail {
+    font-size: 0.82rem;
   }
 }
 
-/* ===== Accessibility ===== */
 @media (prefers-reduced-motion: reduce) {
-  .newsEventCard {
-    transition: opacity 0.3s ease !important;
+  .timelineFill,
+  .milestoneCard,
+  .milestoneNode {
+    transition: none;
+  }
+
+  .milestone:hover .milestoneCard {
+    transform: none;
   }
 }
