@@ -53,6 +53,21 @@ const content = {
     referral: '(ref)',
     colScore: 'Judges’ score',
     notScored: 'Not scored',
+    colActions: 'Actions',
+    viewLive: 'Active',
+    viewDeleted: 'Deleted',
+    deleteBtn: 'Delete',
+    deleting: 'Deleting…',
+    restoreBtn: 'Restore',
+    restoring: 'Restoring…',
+    deletedNote: (who: string, when: string) => `Deleted by ${who} on ${when}`,
+    deletedBanner:
+      'These applications are hidden from the lists, the counts, the Excel export and the judges. They are not erased — restore any of them, or ask a superadmin to erase them for good.',
+    emptyDeleted: 'Nothing has been deleted.',
+    confirmDelete: (name: string) =>
+      `Delete the application from "${name}"?\n\nIt will disappear from the lists, the counts, the Excel export and the judges' queue straight away.\n\nThis can be undone from the Deleted view.`,
+    confirmRestore: (name: string) => `Restore the application from "${name}" to the active list?`,
+    actionFailed: 'That did not work. Please try again.',
     average: 'Average',
     finalAvg: 'Final average',
     winner: '🏆 Winner',
@@ -108,6 +123,21 @@ const content = {
     referral: '(ترشيح)',
     colScore: 'تقييم المحكّمين',
     notScored: 'لم يُقيَّم',
+    colActions: 'إجراءات',
+    viewLive: 'النشطة',
+    viewDeleted: 'المحذوفة',
+    deleteBtn: 'حذف',
+    deleting: 'جارٍ الحذف…',
+    restoreBtn: 'استعادة',
+    restoring: 'جارٍ الاستعادة…',
+    deletedNote: (who: string, when: string) => `حذفها ${who} بتاريخ ${when}`,
+    deletedBanner:
+      'هذه الطلبات مخفية من القوائم والإحصاءات وملف الإكسل وعن المحكّمين. لم تُمحَ — يمكنك استعادة أي منها، أو الطلب من مدير عام محوها نهائيًا.',
+    emptyDeleted: 'لا توجد طلبات محذوفة.',
+    confirmDelete: (name: string) =>
+      `حذف الطلب المقدَّم من "${name}"؟\n\nسيختفي فورًا من القوائم والإحصاءات وملف الإكسل وقائمة المحكّمين.\n\nيمكن التراجع عن ذلك من قائمة المحذوفة.`,
+    confirmRestore: (name: string) => `استعادة الطلب المقدَّم من "${name}" إلى القائمة النشطة؟`,
+    actionFailed: 'تعذّر تنفيذ العملية. حاول مرة أخرى.',
     average: 'المتوسط',
     finalAvg: 'المعدل النهائي',
     winner: '🏆 فائز',
@@ -156,6 +186,11 @@ export default function AdminDashboardPage() {
   const [result, setResult] = useState<'' | Result>('')
   const [sort, setSort] = useState<'date' | 'score'>('date')
 
+  /** Which list is on screen: the live applications, or the deleted ones. */
+  const [view, setView] = useState<'live' | 'deleted'>('live')
+  /** The row currently being deleted or restored, so only its button waits. */
+  const [busyId, setBusyId] = useState<string | null>(null)
+
   const [resultCounts, setResultCounts] = useState<Record<Result, number> | null>(null)
   const [settings, setSettings] = useState<JudgingSettings | null>(null)
   const [passScore, setPassScore] = useState('')
@@ -171,7 +206,10 @@ export default function AdminDashboardPage() {
     try {
       const [s, list] = await Promise.all([
         adminApi.stats(),
-        adminApi.list({ type, search, affiliation, from, to, result, sort, limit: 200 }),
+        adminApi.list({
+          type, search, affiliation, from, to, result, sort, limit: 200,
+          deleted: view === 'deleted' ? '1' : '',
+        }),
       ])
       setStats(s)
       setItems(list.items)
@@ -184,7 +222,41 @@ export default function AdminDashboardPage() {
     } finally {
       setLoading(false)
     }
-  }, [type, search, affiliation, from, to, result, sort])
+  }, [type, search, affiliation, from, to, result, sort, view])
+
+  /**
+   * Delete and restore both confirm first and both reload the list, so the
+   * stats at the top and the row itself can never disagree about whether an
+   * application is live. The row's own click handler opens the detail page,
+   * hence stopPropagation on the button.
+   */
+  const handleDelete = async (item: ApplicationListItem) => {
+    if (!window.confirm(t.confirmDelete(item.name))) return
+    setBusyId(item._id)
+    try {
+      await adminApi.deleteApplication(item.type, item._id)
+      await load()
+    } catch (err) {
+      console.error(err)
+      window.alert(err instanceof Error ? err.message : t.actionFailed)
+    } finally {
+      setBusyId(null)
+    }
+  }
+
+  const handleRestore = async (item: ApplicationListItem) => {
+    if (!window.confirm(t.confirmRestore(item.name))) return
+    setBusyId(item._id)
+    try {
+      await adminApi.restoreApplication(item.type, item._id)
+      await load()
+    } catch (err) {
+      console.error(err)
+      window.alert(err instanceof Error ? err.message : t.actionFailed)
+    } finally {
+      setBusyId(null)
+    }
+  }
 
   const handleSaveSettings = async () => {
     setSavingSettings(true)
@@ -450,11 +522,42 @@ export default function AdminDashboardPage() {
         </div>
 
         {/* Table */}
+        {/* Active / Deleted. Deleted applications are out of every list and
+            count, so there has to be somewhere they can still be seen. */}
+        <div className={styles.adminViewTabs} role="tablist" aria-label={t.colActions}>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={view === 'live'}
+            className={`${styles.adminViewTab} ${view === 'live' ? styles.adminViewTabActive : ''}`}
+            onClick={() => setView('live')}
+          >
+            {t.viewLive}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={view === 'deleted'}
+            className={`${styles.adminViewTab} ${view === 'deleted' ? styles.adminViewTabActive : ''}`}
+            onClick={() => setView('deleted')}
+          >
+            {t.viewDeleted}
+          </button>
+        </div>
+
+        {view === 'deleted' && (
+          <p className={styles.adminDeletedBanner} role="status">
+            {t.deletedBanner}
+          </p>
+        )}
+
         <div className={styles.adminTableWrap}>
           {loading ? (
             <div className={styles.adminLoading}>{t.loading}</div>
           ) : items.length === 0 ? (
-            <div className={styles.adminEmpty}>{t.empty}</div>
+            <div className={styles.adminEmpty}>
+              {view === 'deleted' ? t.emptyDeleted : t.empty}
+            </div>
           ) : (
             <table className={styles.adminTable}>
               <thead>
@@ -466,6 +569,7 @@ export default function AdminDashboardPage() {
                   <th>{t.colPhone}</th>
                   <th>{t.colAffiliation}</th>
                   <th>{t.colScore}</th>
+                  <th>{t.colActions}</th>
                 </tr>
               </thead>
               <tbody>
@@ -513,6 +617,44 @@ export default function AdminDashboardPage() {
                         </span>
                       ) : (
                         <span className={styles.adminScoreNone}>{t.notScored}</span>
+                      )}
+                    </td>
+                    <td data-label={t.colActions}>
+                      {view === 'deleted' ? (
+                        <div className={styles.adminRowActions}>
+                          <button
+                            type="button"
+                            disabled={busyId === item._id}
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              handleRestore(item)
+                            }}
+                          >
+                            {busyId === item._id ? t.restoring : t.restoreBtn}
+                          </button>
+                          {item.deletedAt && (
+                            <small className={styles.adminDeletedNote}>
+                              {t.deletedNote(
+                                item.deletedBy?.name || '—',
+                                new Date(item.deletedAt).toLocaleDateString()
+                              )}
+                            </small>
+                          )}
+                        </div>
+                      ) : (
+                        <div className={styles.adminRowActions}>
+                          <button
+                            type="button"
+                            className={styles.adminDangerBtn}
+                            disabled={busyId === item._id}
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              handleDelete(item)
+                            }}
+                          >
+                            {busyId === item._id ? t.deleting : t.deleteBtn}
+                          </button>
+                        </div>
                       )}
                     </td>
                   </tr>

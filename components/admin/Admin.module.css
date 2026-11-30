@@ -1598,6 +1598,68 @@
   cursor: not-allowed;
 }
 
+/* --------------------------------------------------------------------------
+   Active / Deleted switch above the applications table.
+   A deleted application is out of every list, count and export, so this is
+   the only place one can still be seen and put back.
+   -------------------------------------------------------------------------- */
+.adminViewTabs {
+  display: flex;
+  gap: 6px;
+  margin: 0 0 14px;
+}
+
+.adminViewTab {
+  padding: 8px 18px;
+  border: 1.5px solid #e2e6ed;
+  border-radius: 8px;
+  background: #fff;
+  color: #6b7280;
+  font-family: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s, border-color 0.2s, color 0.2s;
+}
+
+.adminViewTab:hover {
+  border-color: #c4a21e;
+  color: #1a3f6b;
+}
+
+.adminViewTabActive,
+.adminViewTabActive:hover {
+  background: #1a3f6b;
+  border-color: #1a3f6b;
+  color: #fff;
+}
+
+.adminDeletedBanner {
+  margin: 0 0 14px;
+  padding: 11px 14px;
+  border: 1px solid #fde68a;
+  border-left: 3px solid #c4a21e;
+  border-radius: 8px;
+  background: #fffbeb;
+  color: #78500c;
+  font-size: 0.82rem;
+  line-height: 1.6;
+}
+
+[dir='rtl'] .adminDeletedBanner {
+  border-left: 1px solid #fde68a;
+  border-right: 3px solid #c4a21e;
+}
+
+/* Who removed it and when, under the Restore button. */
+.adminDeletedNote {
+  display: block;
+  width: 100%;
+  color: #8b95a5;
+  font-size: 0.72rem;
+  line-height: 1.5;
+}
+
 .adminRowActions {
   display: flex;
   gap: 6px;

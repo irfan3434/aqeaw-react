@@ -17,6 +17,25 @@ const AchievementSchema = new Schema(
   { _id: false }
 )
 
+/**
+ * Who removed an application from the admin lists, and when.
+ *
+ * Deleting is reversible on purpose: an admin clearing obvious spam should not
+ * be able to destroy a real applicant's submission and attachments with one
+ * mis-click during the submission window. `deletedAt` null — or absent, which
+ * is every application written before this existed — means live.
+ *
+ * Only a superadmin can erase the record for good, through the purge route.
+ */
+const DeletionSchema = new Schema(
+  {
+    id: { type: Schema.Types.ObjectId, ref: 'User' },
+    name: String,
+    email: String,
+  },
+  { _id: false }
+)
+
 const PersonalApplicationSchema = new Schema(
   {
     userType: { type: String, enum: ['self', 'referral'], required: true },
@@ -38,9 +57,12 @@ const PersonalApplicationSchema = new Schema(
     achievements: { type: [AchievementSchema], default: [] },
     submittedAt: { type: Date, default: Date.now },
     submittedFromIp: String,
+    deletedAt: { type: Date, default: null },
+    deletedBy: { type: DeletionSchema, default: null },
   },
   { timestamps: true, collection: 'personal_applications' }
 )
+PersonalApplicationSchema.index({ deletedAt: 1, createdAt: -1 })
 
 const OrganizationApplicationSchema = new Schema(
   {
@@ -51,9 +73,12 @@ const OrganizationApplicationSchema = new Schema(
     achievements: { type: [AchievementSchema], default: [] },
     submittedAt: { type: Date, default: Date.now },
     submittedFromIp: String,
+    deletedAt: { type: Date, default: null },
+    deletedBy: { type: DeletionSchema, default: null },
   },
   { timestamps: true, collection: 'organization_applications' }
 )
+OrganizationApplicationSchema.index({ deletedAt: 1, createdAt: -1 })
 
 export const PersonalApplication = mongoose.model(
   'PersonalApplication',

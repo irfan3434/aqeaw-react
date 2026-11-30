@@ -9,13 +9,14 @@ import { Evaluation } from '../models/Evaluation.js'
 import { User } from '../models/User.js'
 import { CRITERIA, MAX_TOTAL } from '../config/criteria.js'
 import { affiliationQueryValues } from '../config/affiliations.js'
+import { NOT_DELETED, withDeletedScope } from '../config/softDelete.js'
 import { requireAdmin, requireSuperadmin } from '../middleware/adminAuth.js'
 import { candidateCode } from '../services/anonymize.js'
 import { hashPassword } from '../services/passwords.js'
 import { Settings, getJudgingSettings, resultFor } from '../models/Settings.js'
 import { buildApplicationsWorkbook } from '../services/excelExport.js'
 import { sendTestEmail } from '../services/mailer.js'
-import { getGridFSReadStream, getGridFSFileInfo } from '../services/gridfsStorage.js'
+import { getGridFSReadStream, getGridFSFileInfo, deleteFromGridFS } from '../services/gridfsStorage.js'
 
 const router = Router()
 
@@ -55,10 +56,10 @@ router.get('/admin/stats', async (_req, res) => {
   try {
     const weekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000)
     const [personalTotal, orgTotal, personalThisWeek, orgThisWeek] = await Promise.all([
-      PersonalApplication.countDocuments({}),
-      OrganizationApplication.countDocuments({}),
-      PersonalApplication.countDocuments({ createdAt: { $gte: weekAgo } }),
-      OrganizationApplication.countDocuments({ createdAt: { $gte: weekAgo } }),
+      PersonalApplication.countDocuments(NOT_DELETED),
+      OrganizationApplication.countDocuments(NOT_DELETED),
+      PersonalApplication.countDocuments({ ...NOT_DELETED, createdAt: { $gte: weekAgo } }),
+      OrganizationApplication.countDocuments({ ...NOT_DELETED, createdAt: { $gte: weekAgo } }),
     ])
     res.json({
       total: personalTotal + orgTotal,
@@ -80,8 +81,11 @@ router.get('/admin/applications', async (req, res) => {
     const {
       type = 'all', search = '', affiliation = '',
       from = '', to = '', limit = '50', skip = '0',
-      result = '', sort = 'date',
+      result = '', sort = 'date', deleted = '',
     } = req.query
+
+    /** The "Deleted" view, for reviewing and restoring what was removed. */
+    const showDeleted = deleted === '1' || deleted === 'true'
 
     const dateFilter = {}
     if (from) dateFilter.$gte = new Date(String(from))
@@ -109,11 +113,17 @@ router.get('/admin/applications', async (req, res) => {
     const off = Math.max(Number(skip) || 0, 0)
 
     const fetchPersonal = type === 'organization' ? [] : PersonalApplication
-      .find(personalFilter, { fullName: 1, email: 1, phone: 1, userType: 1, specificAffiliation: 1, createdAt: 1 })
+      .find(withDeletedScope(personalFilter, showDeleted), {
+        fullName: 1, email: 1, phone: 1, userType: 1, specificAffiliation: 1, createdAt: 1,
+        deletedAt: 1, deletedBy: 1,
+      })
       .sort({ createdAt: -1 }).lean()
 
     const fetchOrg = type === 'personal' ? [] : OrganizationApplication
-      .find(orgFilter, { organizationName: 1, ownerName: 1, organizationEmail: 1, organizationNumber: 1, createdAt: 1 })
+      .find(withDeletedScope(orgFilter, showDeleted), {
+        organizationName: 1, ownerName: 1, organizationEmail: 1, organizationNumber: 1, createdAt: 1,
+        deletedAt: 1, deletedBy: 1,
+      })
       .sort({ createdAt: -1 }).lean()
 
     const [personal, orgs] = await Promise.all([fetchPersonal, fetchOrg])
@@ -122,10 +132,12 @@ router.get('/admin/applications', async (req, res) => {
       ...personal.map((d) => ({
         _id: d._id, type: 'personal', name: d.fullName, email: d.email,
         phone: d.phone, subtype: d.userType, affiliation: d.specificAffiliation || '', createdAt: d.createdAt,
+        deletedAt: d.deletedAt ?? null, deletedBy: d.deletedBy ?? null,
       })),
       ...orgs.map((d) => ({
         _id: d._id, type: 'organization', name: d.organizationName, email: d.organizationEmail,
         phone: d.organizationNumber, subtype: 'org', affiliation: '', createdAt: d.createdAt,
+        deletedAt: d.deletedAt ?? null, deletedBy: d.deletedBy ?? null,
       })),
     ]
       .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
@@ -172,7 +184,11 @@ router.get('/admin/applications/export.xlsx', async (req, res) => {
     if (from) dateFilter.$gte = new Date(String(from))
     if (to) dateFilter.$lte = new Date(String(to))
 
-    const filter = Object.keys(dateFilter).length ? { createdAt: dateFilter } : {}
+    // Deleted applications are left out of the export — it is the file the
+    // judging panel works from, so spam must not reach it.
+    const filter = Object.keys(dateFilter).length
+      ? { ...NOT_DELETED, createdAt: dateFilter }
+      : { ...NOT_DELETED }
 
     const [personal, orgs] = await Promise.all([
       type === 'organization' ? [] : PersonalApplication.find(filter).sort({ createdAt: -1 }).lean(),
@@ -464,6 +480,120 @@ router.delete('/admin/applications/:type/:id/evaluations', async (req, res) => {
   } catch (err) {
     console.error('[admin/applications evaluations DELETE]', err)
     res.status(500).json({ error: 'Failed to delete evaluations' })
+  }
+})
+
+/* -------------------------------------------------------------------------- */
+/*  Deleting an application                                                   */
+/*                                                                            */
+/*  Bogus submissions need clearing without anyone opening a MongoDB shell.   */
+/*  Deleting is a flag, not an erase: the application leaves every list,      */
+/*  count, export and the judges' queue at once, and a mis-click on a real    */
+/*  applicant can be undone instead of costing them their submission.         */
+/*                                                                            */
+/*  Any admin may delete and restore — both are reversible. Erasing for good  */
+/*  is a superadmin's call, below.                                            */
+/* -------------------------------------------------------------------------- */
+
+function applicationModel(type) {
+  if (type === 'personal') return PersonalApplication
+  if (type === 'organization') return OrganizationApplication
+  return null
+}
+
+/* DELETE /admin/applications/:type/:id — remove from the lists, keep the record */
+router.delete('/admin/applications/:type/:id', async (req, res) => {
+  try {
+    const { type, id } = req.params
+    const Model = applicationModel(type)
+    if (!Model) return res.status(400).json({ error: 'Invalid type' })
+    if (!mongoose.isValidObjectId(id)) return res.status(404).json({ error: 'Not found' })
+
+    const doc = await Model.findOne({ _id: id, ...NOT_DELETED })
+    if (!doc) return res.status(404).json({ error: 'Not found' })
+
+    doc.deletedAt = new Date()
+    doc.deletedBy = {
+      id: req.user._id,
+      name: req.user.name || req.user.username,
+      email: req.user.email || '',
+    }
+    await doc.save()
+
+    console.log(`[admin] ${req.user.username} deleted ${type} application ${id}`)
+    res.json({ ok: true, deletedAt: doc.deletedAt })
+  } catch (err) {
+    console.error('[admin/applications DELETE]', err)
+    res.status(500).json({ error: 'Failed to delete the application' })
+  }
+})
+
+/* POST /admin/applications/:type/:id/restore — put it back in the lists */
+router.post('/admin/applications/:type/:id/restore', async (req, res) => {
+  try {
+    const { type, id } = req.params
+    const Model = applicationModel(type)
+    if (!Model) return res.status(400).json({ error: 'Invalid type' })
+    if (!mongoose.isValidObjectId(id)) return res.status(404).json({ error: 'Not found' })
+
+    const result = await Model.updateOne(
+      { _id: id, deletedAt: { $ne: null } },
+      { $set: { deletedAt: null, deletedBy: null } }
+    )
+    if (!result.matchedCount) return res.status(404).json({ error: 'Not found' })
+
+    console.log(`[admin] ${req.user.username} restored ${type} application ${id}`)
+    res.json({ ok: true })
+  } catch (err) {
+    console.error('[admin/applications restore]', err)
+    res.status(500).json({ error: 'Failed to restore the application' })
+  }
+})
+
+/*  DELETE /admin/applications/:type/:id/purge — erase for good.
+ *
+ *  Superadmin only, and only something already deleted, so erasing always
+ *  takes two decisions by two different levels of account rather than one
+ *  stray click. Takes the uploaded files and the judges' scores with it,
+ *  since neither means anything once the application is gone.             */
+router.delete('/admin/applications/:type/:id/purge', requireSuperadmin, async (req, res) => {
+  try {
+    const { type, id } = req.params
+    const Model = applicationModel(type)
+    if (!Model) return res.status(400).json({ error: 'Invalid type' })
+    if (!mongoose.isValidObjectId(id)) return res.status(404).json({ error: 'Not found' })
+
+    const doc = await Model.findOne({ _id: id, deletedAt: { $ne: null } }).lean()
+    if (!doc) {
+      return res.status(409).json({
+        error: 'Only an application that has already been deleted can be erased.',
+      })
+    }
+
+    // Best effort on the attachments: a file that has already gone should not
+    // leave the application itself stranded in the deleted list for ever.
+    let filesRemoved = 0
+    for (const a of doc.achievements || []) {
+      if (!a?.file?.fileId) continue
+      try {
+        await deleteFromGridFS(a.file.fileId)
+        filesRemoved += 1
+      } catch (err) {
+        console.error(`[admin/purge] could not remove file ${a.file.fileId}:`, err.message)
+      }
+    }
+
+    const { deletedCount: evaluationsRemoved } = await Evaluation.deleteMany({ applicationId: id })
+    await Model.deleteOne({ _id: id })
+
+    console.log(
+      `[admin] ${req.user.username} PURGED ${type} application ${id} ` +
+        `(${filesRemoved} file(s), ${evaluationsRemoved} evaluation(s))`
+    )
+    res.json({ ok: true, filesRemoved, evaluationsRemoved })
+  } catch (err) {
+    console.error('[admin/applications purge]', err)
+    res.status(500).json({ error: 'Failed to erase the application' })
   }
 })
 

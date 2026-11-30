@@ -5,6 +5,7 @@ import { PersonalApplication, OrganizationApplication } from '../models/Applicat
 import { Evaluation } from '../models/Evaluation.js'
 import { CRITERIA, MAX_TOTAL, RATING_MIN, RATING_MAX, weightedTotal } from '../config/criteria.js'
 import { requireJudge } from '../middleware/adminAuth.js'
+import { NOT_DELETED } from '../config/softDelete.js'
 import { encryptRef, decryptRef, candidateCode, identityTerms, maskText } from '../services/anonymize.js'
 import { getGridFSReadStream, getGridFSFileInfo } from '../services/gridfsStorage.js'
 
@@ -23,7 +24,12 @@ function modelFor(type) {
 async function loadByRef(ref) {
   const parsed = decryptRef(ref)
   if (!parsed) return null
-  const doc = await modelFor(parsed.type).findById(parsed.id).lean()
+  // NOT_DELETED here as well as on the list: a judge holding a link from
+  // before the application was deleted would otherwise still open and score
+  // it. To them a deleted application simply no longer exists.
+  const doc = await modelFor(parsed.type)
+    .findOne({ _id: parsed.id, ...NOT_DELETED })
+    .lean()
   return doc ? { ...parsed, doc } : null
 }
 
@@ -60,8 +66,9 @@ router.get('/judge/criteria', (_req, res) => {
 router.get('/judge/applications', async (req, res) => {
   try {
     const [personal, orgs, mine] = await Promise.all([
-      PersonalApplication.find({}, { achievements: 1, userType: 1, createdAt: 1 }).lean(),
-      OrganizationApplication.find({}, { achievements: 1, createdAt: 1 }).lean(),
+      // An application an admin deleted never reaches a judge to be scored.
+      PersonalApplication.find(NOT_DELETED, { achievements: 1, userType: 1, createdAt: 1 }).lean(),
+      OrganizationApplication.find(NOT_DELETED, { achievements: 1, createdAt: 1 }).lean(),
       Evaluation.find(
         { judgeId: req.user._id },
         { applicationId: 1, total: 1, maxTotal: 1 }

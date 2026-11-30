@@ -190,6 +190,9 @@ export interface ApplicationListItem {
   code: string
   evaluation: EvaluationSummary | null
   result: Result
+  /** Null on a live application; set once an admin has deleted it. */
+  deletedAt: string | null
+  deletedBy: { id?: string; name?: string; email?: string } | null
 }
 
 export type Result = 'winner' | 'notWinner' | 'pending'
@@ -217,6 +220,8 @@ export interface ListFilters {
   sort?: 'date' | 'score'
   limit?: number
   skip?: number
+  /** '1' switches the list to the applications admins have deleted. */
+  deleted?: '' | '1'
 }
 
 export interface AdminEvaluation {
@@ -375,6 +380,25 @@ export const adminApi = {
 
   detail: (type: 'personal' | 'organization', id: string) =>
     request<DetailResponse>(`/admin/applications/${type}/${id}`),
+
+  /**
+   * Take an application out of every list, count, export and the judges'
+   * queue. Reversible — the record stays until a superadmin erases it.
+   */
+  deleteApplication: (type: 'personal' | 'organization', id: string) =>
+    request<{ ok: true; deletedAt: string }>(`/admin/applications/${type}/${id}`, {
+      method: 'DELETE',
+    }),
+
+  restoreApplication: (type: 'personal' | 'organization', id: string) =>
+    request<{ ok: true }>(`/admin/applications/${type}/${id}/restore`, { method: 'POST' }),
+
+  /** Superadmin only, and only on something already deleted. Cannot be undone. */
+  purgeApplication: (type: 'personal' | 'organization', id: string) =>
+    request<{ ok: true; filesRemoved: number; evaluationsRemoved: number }>(
+      `/admin/applications/${type}/${id}/purge`,
+      { method: 'DELETE' }
+    ),
 
   /** Download a file from GridFS via the admin API. */
   downloadFile: (fileId: string, originalName?: string) =>
