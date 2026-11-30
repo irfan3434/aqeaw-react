@@ -4,7 +4,6 @@ import Winners from '../components/Winners/Winners'
 import AwardSchedule from '../components/AwardSchedule/AwardSchedule'
 import SpotlightShowcase from '../components/SpotlightShowcase/SpotlightShowcase'
 import QuoteSection from '../components/QuoteSection/QuoteSection'
-import NewsEvents from '../components/NewsEvents/NewsEvents'
 
 
 
@@ -17,7 +16,6 @@ export default function Home() {
       <Winners />
       <AwardSchedule />
       <SpotlightShowcase />
-      <NewsEvents />
       <QuoteSection />   
       
     </div>

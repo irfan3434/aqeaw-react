@@ -4,6 +4,10 @@ import { useState, useEffect, useRef } from 'react'
 import Image from 'next/image'
 import { useLanguage } from '../../lib/LanguageContext'
 import { photosData, articlesData, videosData, pdfsData } from './eventsData'
+// The second edition's key dates. It sat on the homepage until the schedule
+// grew to seven entries, which belongs with the award's other dated material
+// rather than above the fold.
+import NewsEvents from '../NewsEvents/NewsEvents'
 import styles from './EventsArticles.module.css'
 
 type Section = 'photos' | 'articles' | 'videos' | 'pdfs'
@@ -78,6 +82,11 @@ export default function EventsArticles() {
           <div className={styles.evHeroDivider} aria-hidden="true" />
         </div>
       </div>
+
+      {/* ── Key dates, second edition ────────────────────── */}
+      {/* Ahead of the first edition's summary: what is still to come reads
+          before what has already happened. */}
+      <NewsEvents />
 
       {/* ── Ceremony Summary ─────────────────────────────── */}
       <div className={styles.evSummary}>
