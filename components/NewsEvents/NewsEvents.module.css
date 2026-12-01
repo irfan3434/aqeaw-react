@@ -311,6 +311,7 @@
 
   .newsSectionTitle {
     margin-bottom: 14px;
+    font-size: 1rem;
   }
 
   /* Too narrow to sit in a corner — they run the width instead. */
