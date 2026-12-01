@@ -915,8 +915,11 @@
 
 /* ===== Mobile ===== */
 @media (max-width: 768px) {
-  .evHero { padding: 65px 16px 40px; }
-  .evHeroTitle { font-size: 1.5rem; }
+  /* The site header is fixed and overlaps this hero, so the top padding is
+     what clears it. At 65px the title finished 4px below the header, which
+     read as the heading being stuck to it. 95px leaves a deliberate gap. */
+  .evHero { padding: 95px 16px 40px; }
+  .evHeroTitle { font-size: 1.3rem; }
 
   .evNav {
     gap: 10px;

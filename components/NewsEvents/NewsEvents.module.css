@@ -22,7 +22,10 @@
    Matched to .evSummaryTitle so the two edition headings are set identically. */
 .newsSectionTitle {
   font-size: clamp(1.2rem, 2.5vw, 1.65rem);
-  margin: 0 0 18px;
+  /* 900px matches .evSummaryInner, so this heading wraps on the same measure
+     as the first edition's below it instead of running the full width. */
+  max-width: 900px;
+  margin: 0 auto 18px;
   color: #ffcb00;
   font-family: inherit;
   font-weight: 700;
