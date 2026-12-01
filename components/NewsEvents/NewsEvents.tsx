@@ -41,15 +41,18 @@ const MILESTONES: Milestone[] = [
 /**
  * The source documents this schedule was built from, offered as downloads.
  *
- * `file` is the name on disk in public/docs, Arabic and spaces included. It is
- * run through encodeURI() at the point of use rather than being stored
- * pre-encoded, so the name here stays readable and matches the folder exactly.
+ * `file` is the name on disk in public/docs. These were uploaded with Arabic
+ * names containing spaces, which work but depend on every layer — the CDN, the
+ * browser, whatever the visitor downloads with — agreeing on percent-encoding.
+ * They are plain ASCII now so there is nothing to agree about. Anything added
+ * here later should follow suit; see the note in public/docs/README.md.
+ *
  * Sizes are written down rather than measured; they are only a courtesy label,
  * and re-checking them would mean a request per document on every page load.
  */
 const DOCUMENTS = [
-  { id: 'meeting', file: 'مواعيد مهمة للجائزة - تحديث-25-11-2026 تحديث -01.pdf', size: '270 KB' },
-  { id: 'dates', file: 'مواعيد_جائزة_التميّز-12-2026 -الاصدار-1.pdf', size: '100 KB' },
+  { id: 'meeting', file: 'aqeaw-preparatory-meeting-2026-11-25.pdf', size: '270 KB' },
+  { id: 'dates', file: 'aqeaw-key-dates-v1-2026-12-01.pdf', size: '100 KB' },
 ] as const
 
 type DocId = (typeof DOCUMENTS)[number]['id']
@@ -209,8 +212,9 @@ export default function NewsEvents() {
       {/*
         The documents this schedule was taken from, above the heading and
         pushed to the corner the text ends on — right in English, left in
-        Arabic. `download` saves the file rather than opening the browser's
-        PDF viewer, which is what makes the click a download.
+        Arabic. A bare `download` saves the file rather than opening the
+        browser's PDF viewer, and takes the name from the URL, so there is no
+        second filename to keep in step with the first.
       */}
       <div className={styles.docBar}>
         <div className={styles.docButtons}>
@@ -218,8 +222,8 @@ export default function NewsEvents() {
             <a
               key={d.id}
               className={styles.docButton}
-              href={encodeURI(`/docs/${d.file}`)}
-              download={d.file}
+              href={`/docs/${d.file}`}
+              download
               aria-label={`${t.downloadPrefix}: ${t.docs[d.id as DocId]} (PDF, ${d.size})`}
             >
               <svg
