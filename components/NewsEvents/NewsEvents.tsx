@@ -38,11 +38,32 @@ const MILESTONES: Milestone[] = [
   { id: 'ceremony', done: '2027-08-06', expected: true },
 ]
 
+/**
+ * The source documents this schedule was built from, offered as downloads.
+ *
+ * `file` is the name on disk in public/docs, Arabic and spaces included. It is
+ * run through encodeURI() at the point of use rather than being stored
+ * pre-encoded, so the name here stays readable and matches the folder exactly.
+ * Sizes are written down rather than measured; they are only a courtesy label,
+ * and re-checking them would mean a request per document on every page load.
+ */
+const DOCUMENTS = [
+  { id: 'meeting', file: 'مواعيد مهمة للجائزة - تحديث-25-11-2026 تحديث -01.pdf', size: '270 KB' },
+  { id: 'dates', file: 'مواعيد_جائزة_التميّز-12-2026 -الاصدار-1.pdf', size: '100 KB' },
+] as const
+
+type DocId = (typeof DOCUMENTS)[number]['id']
+
 const content = {
   en: {
     title:
       'Summary of the Ceremony, Events, and Information for the Second Edition (2027) of the Dr. Ayed Al-Qarni Award for Excellence',
     note: 'Published 1 December 2026 (version 1). The ceremony date is expected and may change.',
+    downloadPrefix: 'Download',
+    docs: {
+      meeting: 'Preparatory meeting decisions',
+      dates: 'Award dates (version 1)',
+    },
     done: 'Done',
     next: 'Next',
     expected: 'Expected',
@@ -101,6 +122,11 @@ const content = {
   ar: {
     title: 'ملخص حفل وأحداث ومعلومات الدورة الثانية (2027) لجائزة الدكتورعايض القرني للتميز',
     note: 'منشورة بتاريخ 1 ديسمبر 2026م (الإصدار 1). موعد الحفل متوقع وقابل للتغيير.',
+    downloadPrefix: 'تحميل',
+    docs: {
+      meeting: 'قرارات الاجتماع التحضيري',
+      dates: 'مواعيد الجائزة (الإصدار 1)',
+    },
     done: 'تم',
     next: 'التالي',
     expected: 'متوقع',
@@ -180,6 +206,47 @@ export default function NewsEvents() {
 
   return (
     <section id="news-events" className={styles.newsSection} aria-label={t.title}>
+      {/*
+        The documents this schedule was taken from, above the heading and
+        pushed to the corner the text ends on — right in English, left in
+        Arabic. `download` saves the file rather than opening the browser's
+        PDF viewer, which is what makes the click a download.
+      */}
+      <div className={styles.docBar}>
+        <div className={styles.docButtons}>
+          {DOCUMENTS.map((d) => (
+            <a
+              key={d.id}
+              className={styles.docButton}
+              href={encodeURI(`/docs/${d.file}`)}
+              download={d.file}
+              aria-label={`${t.downloadPrefix}: ${t.docs[d.id as DocId]} (PDF, ${d.size})`}
+            >
+              <svg
+                className={styles.docButtonIcon}
+                width="17"
+                height="17"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <polyline points="7 10 12 15 17 10" />
+                <line x1="12" y1="15" x2="12" y2="3" />
+              </svg>
+              <span className={styles.docButtonText}>
+                <span className={styles.docButtonLabel}>{t.docs[d.id as DocId]}</span>
+                <span className={styles.docButtonMeta}>PDF · {d.size}</span>
+              </span>
+            </a>
+          ))}
+        </div>
+      </div>
+
       <h2 className={styles.newsSectionTitle}>{t.title}</h2>
       <div className={styles.newsSectionDivider} aria-hidden="true" />
 

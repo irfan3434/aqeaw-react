@@ -30,6 +30,78 @@
   text-shadow: 0 2px 16px rgba(0, 0, 0, 0.4);
 }
 
+/* ===== Source document downloads =====
+   Above the heading, aligned to the edge the text ends on: right in English,
+   left in Arabic. flex-end follows `direction`, so one rule covers both. */
+.docBar {
+  display: flex;
+  justify-content: flex-end;
+  max-width: 880px;
+  margin: 0 auto 20px;
+}
+
+/* Stacked, and sized to the longer of the two so their edges line up. */
+.docButtons {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  max-width: 100%;
+}
+
+.docButton {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 9px 14px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(196, 162, 30, 0.3);
+  color: #eaf1fa;
+  text-align: start;
+  text-decoration: none;
+  transition: background 0.22s ease, border-color 0.22s ease, color 0.22s ease;
+}
+
+.docButton:hover {
+  background: rgba(196, 162, 30, 0.18);
+  border-color: #c4a21e;
+  color: #ffcb00;
+}
+
+.docButton:focus-visible {
+  outline: 2px solid #ffcb00;
+  outline-offset: 3px;
+}
+
+.docButtonIcon {
+  flex-shrink: 0;
+  color: #c4a21e;
+}
+
+.docButton:hover .docButtonIcon {
+  color: #ffcb00;
+}
+
+.docButtonText {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.docButtonLabel {
+  font-size: 0.82rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.docButtonMeta {
+  font-size: 0.7rem;
+  font-weight: 500;
+  color: #8fa6c0;
+  line-height: 1.4;
+}
+
 /* The gold rule under the heading, as the summary below has. */
 .newsSectionDivider {
   width: 70px;
@@ -238,7 +310,16 @@
   }
 
   .newsSectionTitle {
-    margin-bottom: 28px;
+    margin-bottom: 14px;
+  }
+
+  /* Too narrow to sit in a corner — they run the width instead. */
+  .docBar {
+    margin-bottom: 18px;
+  }
+
+  .docButtons {
+    width: 100%;
   }
 
   .timeline {
