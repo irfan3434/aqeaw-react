@@ -93,8 +93,8 @@ export default function EventsArticles() {
         <div className={styles.evSummaryInner}>
           <h2 className={styles.evSummaryTitle}>
             {isAr
-              ? 'ملخص حفل وأحداث ومعلومات الدورة الأولى لجائزة الدكتورعايض القرني للتميز'
-              : 'Summary of the Ceremony, Events, and Information for the First Edition of the Dr. Ayed Al-Qarni Award for Excellence'}
+              ? 'ملخص حفل وأحداث ومعلومات الدورة الأولى (2025) لجائزة الدكتورعايض القرني للتميز'
+              : 'Summary of the Ceremony, Events, and Information for the First Edition (2025) of the Dr. Ayed Al-Qarni Award for Excellence'}
           </h2>
           <div className={styles.evSummaryDivider} aria-hidden="true" />
           <ul className={styles.evSummaryList}>

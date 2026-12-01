@@ -40,7 +40,8 @@ const MILESTONES: Milestone[] = [
 
 const content = {
   en: {
-    title: 'Key dates for the second edition',
+    title:
+      'Summary of the Ceremony, Events, and Information for the Second Edition (2027) of the Dr. Ayed Al-Qarni Award for Excellence',
     note: 'Published 1 December 2026 (version 1). The ceremony date is expected and may change.',
     done: 'Done',
     next: 'Next',
@@ -98,7 +99,7 @@ const content = {
     },
   },
   ar: {
-    title: 'المواعيد الرئيسية للدورة الثانية',
+    title: 'ملخص حفل وأحداث ومعلومات الدورة الثانية (2027) لجائزة الدكتورعايض القرني للتميز',
     note: 'منشورة بتاريخ 1 ديسمبر 2026م (الإصدار 1). موعد الحفل متوقع وقابل للتغيير.',
     done: 'تم',
     next: 'التالي',
@@ -180,6 +181,7 @@ export default function NewsEvents() {
   return (
     <section id="news-events" className={styles.newsSection} aria-label={t.title}>
       <h2 className={styles.newsSectionTitle}>{t.title}</h2>
+      <div className={styles.newsSectionDivider} aria-hidden="true" />
 
       <ol className={styles.timeline}>
         <div className={styles.timelineTrack} aria-hidden="true">
