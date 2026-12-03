@@ -53,18 +53,21 @@
   color: #fff;
 }
 
-/* A single switch naming the language it moves to. No active state: there is
-   only one button and it is always the thing you are not reading. */
-.languageBtn {
+/* The two buttons in the top bar are one shape in two colours.
+   They are sized here together, once per breakpoint, because when each
+   carried its own font-size and padding they drifted: on a phone the
+   language button drew 29px tall against the admin button's 26px.
+   Only colour belongs in the rules below. */
+.languageBtn,
+.adminBtn {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  /* Both labels — العربية and English — have to fit without the top bar
-     shifting width as it is pressed. */
-  min-width: 112px;
   justify-content: center;
-  background-color: #fff;
-  color: #1a3f6b;
+  gap: 7px;
+  /* Holds all four labels — العربية, English, ADMIN, لوحة الإدارة — at one
+     width, so neither button resizes as the language is switched. */
+  min-width: 112px;
+  box-sizing: border-box;
   border: 2px solid transparent;
   border-radius: 5px;
   padding: 6px 14px;
@@ -72,8 +75,17 @@
   font-size: 14px;
   font-weight: bold;
   line-height: 1.2;
+  text-align: center;
+  text-decoration: none;
   cursor: pointer;
   transition: background-color 0.25s ease, color 0.25s ease, transform 0.25s ease;
+}
+
+/* A single switch naming the language it moves to. No active state: there is
+   only one button and it is always the thing you are not reading. */
+.languageBtn {
+  background-color: #fff;
+  color: #1a3f6b;
 }
 
 .languageBtn:hover {
@@ -123,22 +135,16 @@
 
 .topBarRight {
   display: flex;
-  align-items: center;
+  /* stretch, not center: whatever the labels do, the two buttons end up the
+     same height as each other. */
+  align-items: stretch;
   gap: 12px;
 }
 
 .adminBtn {
-    color: #fff;
-    cursor: pointer;
-    background-color: #276b1a;
-    border: 2px solid #0000;
-    border-radius: 5px;
-    padding: 6px 14px;
-    font-size: 14px;
-    font-weight: bold;
-    transition: all .3s;
-    box-shadow: 0 2px 4px #0003;
-    text-decoration: none;
+  background-color: #276b1a;
+  color: #fff;
+  box-shadow: 0 2px 4px #0003;
 }
 
 .adminBtn:hover {
@@ -165,25 +171,22 @@
     font-size: 16px;
   }
 
-  .languageBtn {
+  .languageBtn,
+  .adminBtn {
     gap: 6px;
     min-width: 96px;
     padding: 6px 11px;
     font-size: 12px;
   }
-
-  .adminBtn {
-    padding: 5px 10px;
-    font-size: 11px;
-  }
 }
 
 @media (max-width: 480px) {
-  /* The bar is tight here, so the globe carries the meaning and the label
-     shrinks rather than the whole control wrapping or clipping. */
-  .languageBtn {
+  /* The bar is tight here. Both buttons come down together and share a
+     smaller common width rather than each finding its own. */
+  .languageBtn,
+  .adminBtn {
     gap: 5px;
-    min-width: 0;
+    min-width: 84px;
     padding: 6px 9px;
     font-size: 11px;
   }
@@ -199,11 +202,6 @@
 
   .socialIcon {
     font-size: 16px;
-  }
-
-  .adminBtn {
-    padding: 4px 8px;
-    font-size: 10px;
   }
 
   .topBarRight {
