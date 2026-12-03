@@ -53,39 +53,71 @@
   color: #fff;
 }
 
-.languageSwitcher {
-  display: flex;
-  gap: 8px;
-}
-
+/* A single switch naming the language it moves to. No active state: there is
+   only one button and it is always the thing you are not reading. */
 .languageBtn {
-  background-color: #f4f4f4;
-  color: #333;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  /* Both labels — العربية and English — have to fit without the top bar
+     shifting width as it is pressed. */
+  min-width: 112px;
+  justify-content: center;
+  background-color: #fff;
+  color: #1a3f6b;
   border: 2px solid transparent;
   border-radius: 5px;
   padding: 6px 14px;
+  font-family: inherit;
   font-size: 14px;
   font-weight: bold;
-  text-transform: uppercase;
+  line-height: 1.2;
   cursor: pointer;
-  transition: all 0.3s ease;
+  transition: background-color 0.25s ease, color 0.25s ease, transform 0.25s ease;
 }
 
 .languageBtn:hover {
-  background-color: #e8e8e8;
+  background-color: #1a3f6b;
+  color: #fff;
   transform: translateY(-1px);
 }
 
-.languageBtn.active {
-  background-color: #1a3f6b;
-  color: #fff;
-  border-color: #1a3f6b;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+.languageBtnIcon {
+  flex-shrink: 0;
+  opacity: 0.85;
 }
 
 .languageBtn:focus-visible {
   outline: 2px solid #fff;
   outline-offset: 2px;
+}
+
+/* The bar is deliberately shallow, so on a phone the button draws at about
+   29px — comfortably readable, but a small thing to hit with a thumb. This
+   grows what a finger has to land on without growing the button, which would
+   push the whole fixed header down and move everything below it. */
+@media (hover: none) and (pointer: coarse) {
+  .languageBtn {
+    position: relative;
+  }
+
+  .languageBtn::after {
+    content: '';
+    position: absolute;
+    inset: -8px -4px;
+  }
+
+  /* No hover on touch — it would stick after the tap. */
+  .languageBtn:hover {
+    background-color: #fff;
+    color: #1a3f6b;
+    transform: none;
+  }
+
+  .languageBtn:active {
+    background-color: #1a3f6b;
+    color: #fff;
+  }
 }
 
 
@@ -134,7 +166,9 @@
   }
 
   .languageBtn {
-    padding: 5px 10px;
+    gap: 6px;
+    min-width: 96px;
+    padding: 6px 11px;
     font-size: 12px;
   }
 
@@ -145,13 +179,18 @@
 }
 
 @media (max-width: 480px) {
-  .languageSwitcher {
+  /* The bar is tight here, so the globe carries the meaning and the label
+     shrinks rather than the whole control wrapping or clipping. */
+  .languageBtn {
     gap: 5px;
+    min-width: 0;
+    padding: 6px 9px;
+    font-size: 11px;
   }
 
-  .languageBtn {
-    padding: 6px 10px;
-    font-size: 11px;
+  .languageBtnIcon {
+    width: 13px;
+    height: 13px;
   }
 
   .socialIcons {
