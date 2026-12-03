@@ -292,7 +292,7 @@ const content: Record<'en' | 'ar', Content> = {
     applicant_gender_female: 'أنثى',
     paragraph2: 'البريد الإلكتروني',
     paragraph3: 'رقم الجوال',
-    paragraph4: ':اختر الانتماء',
+    paragraph4: 'بلقرن و محافظة بلقرن : ',
     paragraph5: 'السرة',
     paragraph6: 'تهامة',
     paragraph15: 'بلقرن و محافظة بلقرن',
