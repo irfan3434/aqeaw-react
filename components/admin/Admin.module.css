@@ -805,14 +805,30 @@
     margin-bottom: 0;
   }
 
+  /* Label on the reading side, value on the far side.
+     The value is a bare text node, so it cannot be selected and styled —
+     everything that shapes it has to be set here and inherited. */
   .adminTable td {
     padding: 5px 0;
     border: none;
     display: flex;
     justify-content: space-between;
-    align-items: center;
+    /* baseline, not center: against a value that wraps to two lines, a
+       centred label floats between them instead of beside the first. */
+    align-items: baseline;
+    gap: 14px;
     font-size: 0.88rem;
     color: #374151;
+    /* An address like alshamrani.abdulmalik1@gmail.com is one unbreakable
+       word, so its min-content width is the whole string and the flex item
+       refuses to shrink — it ran straight off the edge of the card.
+       `anywhere` lets the break happen mid-word, which also drops the
+       min-content width so the item can finally shrink. `break-word` would
+       not: it wraps but leaves min-content alone. */
+    overflow-wrap: anywhere;
+    /* Lines of a wrapped value line up with the edge the value sits on,
+       rather than reading back toward the label. */
+    text-align: end;
   }
 
   .adminTable td:first-child {
@@ -832,10 +848,9 @@
     letter-spacing: 0.04em;
     min-width: 95px;
     flex-shrink: 0;
-  }
-
-  [dir="rtl"] .adminTable td::before {
-    text-align: right;
+    /* The label reads from the card's start edge in both directions, which
+       is the opposite of the value's text-align above. */
+    text-align: start;
   }
 
   .adminTableWrap {
