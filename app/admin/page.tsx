@@ -39,6 +39,7 @@ const content = {
     filterTo: 'To',
     exportBtn: '📊 Export Excel',
     exporting: 'Exporting…',
+    colIndex: '#',
     colDate: 'Date',
     colType: 'Type',
     colName: 'Name',
@@ -109,6 +110,7 @@ const content = {
     filterTo: 'إلى',
     exportBtn: '📊 تصدير إلى Excel',
     exporting: 'جارٍ التصدير…',
+    colIndex: '#',
     colDate: 'التاريخ',
     colType: 'النوع',
     colName: 'الاسم',
@@ -562,6 +564,7 @@ export default function AdminDashboardPage() {
             <table className={styles.adminTable}>
               <thead>
                 <tr>
+                  <th className={styles.adminIndexCol}>{t.colIndex}</th>
                   <th>{t.colDate}</th>
                   <th>{t.colType}</th>
                   <th>{t.colName}</th>
@@ -573,8 +576,15 @@ export default function AdminDashboardPage() {
                 </tr>
               </thead>
               <tbody>
-                {items.map((item) => (
+                {items.map((item, index) => (
                   <tr key={item._id} onClick={() => openDetail(item)}>
+                    {/* Position in the list as shown, so it always runs 1..N
+                        with no gaps however the list is filtered or sorted.
+                        It is not stored against the application — it is a
+                        row number, not an application number. */}
+                    <td data-label={t.colIndex} className={styles.adminIndexCell}>
+                      {index + 1}
+                    </td>
                     <td data-label={t.colDate}>
                       {new Date(item.createdAt).toLocaleDateString()}
                     </td>

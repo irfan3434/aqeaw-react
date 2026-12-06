@@ -276,6 +276,25 @@
   display: none;
 }
 
+/* --------------------------------------------------------------------------
+   Row number. Narrow, quiet, and not something to read across — it is there
+   to count and to refer to ("number 12"), not to compete with the name.
+   -------------------------------------------------------------------------- */
+.adminIndexCol {
+  width: 1%;
+  white-space: nowrap;
+}
+
+.adminTable td.adminIndexCell {
+  color: #8b95a5;
+  font-size: 0.82rem;
+  font-weight: 600;
+  text-align: center;
+  white-space: nowrap;
+  /* Digits line up column-wise as the count passes 9 and 99. */
+  font-variant-numeric: tabular-nums;
+}
+
 .adminTypeBadge {
   display: inline-block;
   padding: 4px 10px;
