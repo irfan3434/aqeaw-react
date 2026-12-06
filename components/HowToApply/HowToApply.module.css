@@ -1098,6 +1098,102 @@
   font-weight: 600;
   margin-top: 4px;
 }
+/* ---------- Word-limit notice ----------
+   Fixed to the viewport and above the top bar (z-index 1100), so it is
+   seen wherever the applicant has scrolled to. Top rather than bottom:
+   on a phone an open keyboard covers the bottom of the viewport, which is
+   exactly when this needs to be read.
+
+   White on red rather than the form's own navy and gold — it has to look
+   like something that happened, not like more of the page. */
+.limitToast {
+  position: fixed;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1200;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  box-sizing: border-box;
+  width: calc(100% - 32px);
+  max-width: 520px;
+  padding: 12px 14px;
+  border-radius: 8px;
+  /* Logical, so the stripe is on the leading edge in Arabic too. */
+  border-inline-start: 5px solid #cb4028;
+  background-color: #fff;
+  color: #7a1b10;
+  font-size: 0.95rem;
+  font-weight: 600;
+  line-height: 1.4;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+  animation: limitToastIn 0.25s ease-out;
+}
+
+/* The transform carries the centring, so the keyframes have to repeat it
+   or the notice jumps to the left edge while it plays. */
+@keyframes limitToastIn {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) translateY(-12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .limitToast {
+    animation: none;
+  }
+}
+
+.limitToastIcon {
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  margin-top: 1px;
+  color: #cb4028;
+}
+
+.limitToastText {
+  flex: 1;
+  margin: 0;
+  color: inherit;
+}
+
+.limitToastClose {
+  flex-shrink: 0;
+  padding: 0 2px;
+  border: none;
+  background: none;
+  color: inherit;
+  font-size: 1.3rem;
+  line-height: 1;
+  opacity: 0.65;
+  cursor: pointer;
+}
+
+.limitToastClose:hover {
+  opacity: 1;
+}
+
+.limitToastClose:focus-visible {
+  outline: 2px solid #cb4028;
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+
+@media (max-width: 480px) {
+  .limitToast {
+    top: 10px;
+    padding: 10px 12px;
+    font-size: 0.85rem;
+  }
+}
+
 .removeBtn {
   margin-top: 10px;
   background-color: #e74c3c;

@@ -65,6 +65,13 @@ const MSG_WARN = '#ffd98a'
 type FormType = 'personal' | 'organization'
 type UserType = 'self' | 'referral'
 
+/** A field that has just turned text away, and the ceiling that stopped it. */
+interface LimitHit {
+  key: string
+  kind: 'words' | 'chars'
+  max: number
+}
+
 interface Achievement {
   id: number          // monotonically increasing, deterministic
   title: string
@@ -461,9 +468,27 @@ export default function HowToApplyPage() {
   const [referrerPhone, setReferrerPhone] = useState('')
   const [nominationReason, setNominationReason] = useState('')
 
-  // Which limited field, if any, last had text turned away. One field at a
-  // time, because only the field being typed into can refuse anything.
-  const [limitHitField, setLimitHitField] = useState<string | null>(null)
+  // Which limited field, if any, last had text turned away, and on which
+  // ceiling. One field at a time, because only the field being typed into
+  // can refuse anything. A fresh object on every refusal, so the notice
+  // below stays up while an applicant carries on typing into a full field.
+  const [limitHit, setLimitHit] = useState<LimitHit | null>(null)
+
+  // The notice clears itself after a few seconds. One that stayed would
+  // become part of the furniture, and the count under the field already
+  // says the same thing for as long as it is true. The timer restarts on
+  // every refusal, so it is still there for someone who types on without
+  // looking up.
+  const [noticeShown, setNoticeShown] = useState(false)
+  useEffect(() => {
+    if (!limitHit) {
+      setNoticeShown(false)
+      return
+    }
+    setNoticeShown(true)
+    const id = setTimeout(() => setNoticeShown(false), 6000)
+    return () => clearTimeout(id)
+  }, [limitHit])
 
   // Achievements
 const [achievements, setAchievements] = useState<Achievement[]>(() => [newAchievement()])
@@ -754,18 +779,31 @@ const [orgAchievements, setOrgAchievements] = useState<Achievement[]>(() => [new
 
   // ---------- Handlers ----------
   /**
-   * Records whether a field just refused what was typed or pasted into it,
-   * and clears the note as soon as that same field accepts something again.
+   * Records that a field refused what was typed or pasted into it, and on
+   * which ceiling, so the applicant is told the right thing. Clears the note
+   * as soon as that same field accepts something again.
    */
-  const noteLimit = (key: string, refused: boolean) =>
-    setLimitHitField((prev) => (refused ? key : prev === key ? null : prev))
+  const noteLimit = (key: string, refused: boolean, kept: string, max: number) => {
+    if (!refused) {
+      setLimitHit((prev) => (prev?.key === key ? null : prev))
+      return
+    }
+    // Short of the word limit, it was the character ceiling that stopped it.
+    setLimitHit({ key, kind: countWords(kept) >= max ? 'words' : 'chars', max })
+  }
+
+  /** What to tell the applicant about a refusal, in the language on screen. */
+  const limitMessage = (hit: LimitHit) =>
+    hit.kind === 'words'
+      ? t.limit_blocked.replace('{n}', String(hit.max))
+      : t.limit_blocked_chars.replace('{n}', String(hit.max * CHARS_PER_WORD))
 
   const handleNominationChange = (e: ChangeEvent<HTMLTextAreaElement>) => {
     const value = e.target.value
     const clamped = clampToWordLimit(value, MAX_NOMINATION_WORDS)
     setNominationReason(clamped)
     liveUpdate('nominationReason', clamped)
-    noteLimit('nomination', clamped !== value)
+    noteLimit('nomination', clamped !== value, clamped, MAX_NOMINATION_WORDS)
   }
 
 const updateAchievement = (
@@ -792,7 +830,7 @@ const removeAchievement = (list: 'personal' | 'org', id: number) => {  // was: s
       updateAchievement(list, id, { description: clamped })
       // Past the limit the field stops changing under the cursor. Without a
       // word for it that reads as a broken textarea, not as a full one.
-      noteLimit(`${list}-${id}`, clamped !== value)
+      noteLimit(`${list}-${id}`, clamped !== value, clamped, MAX_WORDS)
     }
 
   /**
@@ -806,9 +844,8 @@ const removeAchievement = (list: 'personal' | 'org', id: number) => {  // was: s
    */
   const wordCounter = (key: string, text: string, max: number) => {
     const count = countWords(text)
-    const maxChars = max * CHARS_PER_WORD
     const full = count >= max
-    const refused = limitHitField === key
+    const refused = limitHit?.key === key
     return (
       <>
         {/* Amber while the field is refusing text, even if the count is short
@@ -821,16 +858,10 @@ const removeAchievement = (list: 'personal' | 'org', id: number) => {  // was: s
           {`${count}/${max} ${t.paragraph18}`}
           {full ? ` — ${t.limit_reached}` : ''}
         </p>
-        {refused && (
-          <p className={styles.wordLimitAlert} role="alert">
-            {/* Which ceiling stopped it. Words, nearly always; characters only
-                for text whose words average over ten letters, which is far
-                longer than either language runs. Naming the wrong one would
-                have an applicant counting words to find the fault. */}
-            {full
-              ? t.limit_blocked.replace('{n}', String(max))
-              : t.limit_blocked_chars.replace('{n}', String(maxChars))}
-          </p>
+        {/* No role here: the notice over the page carries it, and two live
+            regions saying the same thing is read out twice. */}
+        {refused && limitHit && (
+          <p className={styles.wordLimitAlert}>{limitMessage(limitHit)}</p>
         )}
       </>
     )
@@ -1211,6 +1242,43 @@ const removeAchievement = (list: 'personal' | 'org', id: number) => {  // was: s
   // ---------- Render ----------
   return (
     <>
+      {/*
+        Word-limit notice.
+
+        Over the page rather than beside the field. The form is long enough
+        that the field being typed into can be anywhere on it, and on a phone
+        with the keyboard up it is often the only thing on screen — a line of
+        red text under a textarea is easy to type straight past. Above the
+        header, because it takes itself away again.
+      */}
+      {noticeShown && limitHit && (
+        <div className={styles.limitToast} role="alert">
+          <svg
+            className={styles.limitToastIcon}
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
+            <line x1="12" y1="9" x2="12" y2="13" />
+            <line x1="12" y1="17" x2="12.01" y2="17" />
+          </svg>
+          <p className={styles.limitToastText}>{limitMessage(limitHit)}</p>
+          <button
+            type="button"
+            className={styles.limitToastClose}
+            onClick={() => setNoticeShown(false)}
+            aria-label={t.nda2}
+          >
+            ×
+          </button>
+        </div>
+      )}
+
       {/* NDA Modal */}
       {ndaModalOpen && (
         <div
