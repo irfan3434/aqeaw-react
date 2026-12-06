@@ -43,16 +43,16 @@ const MAX_ACHIEVEMENTS = 4
 
 /*
  * A word limit on its own bounds nothing: a "word" is any run of non-space,
- * so once the count sat at 400 the last word could grow without end and the
- * counter still read 400/400. These two ceilings are what actually stop it.
+ * so the last word could grow without end while the counter still read
+ * 400/400. What stops that is the rule in applyWordLimit — at the limit the
+ * field takes nothing further — and this ceiling behind it, which bounds a
+ * single pasted word, the one case no word count can see.
  *
- * Both are set far above natural writing — prose in either language runs
- * about six characters to the word, so a genuine 400-word description is
- * around 2,400 characters — and so neither is ever met by an applicant
- * writing normally.
+ * Ten characters a word is far above natural writing: prose in either
+ * language runs about six, so a genuine 400-word description is around
+ * 2,400 characters and never meets it.
  */
-const CHARS_PER_WORD = 10          // a ceiling allowance, not an average
-const MAX_TRAILING_WORD_CHARS = 50 // the word being typed, once at the limit
+const CHARS_PER_WORD = 10 // a ceiling allowance, not an average
 
 // Message colours for the navy form background, matching the field borders.
 // The previous red (#cb4028) was dark enough on #1a3f6b to read as black.
@@ -388,18 +388,12 @@ const countWords = (text: string) =>
 
 /**
  * Cuts `text` back to the word limit, and returns it untouched when it is
- * already within every limit — so a caller can tell whether anything was
+ * already inside both limits — so a caller can tell whether anything was
  * turned away by comparing the result with what it passed in.
  *
- * Three limits, because the word count alone bounds nothing:
- *
- *   1. the word count, which is the published rule;
- *   2. the length of the trailing word once the count is at the limit, which
- *      is what stopped the 400th word from growing to any length while the
- *      counter still read 400/400. Only the trailing word, so a long URL
- *      earlier in the text is left alone;
- *   3. the total character count, a backstop so no single word anywhere can
- *      carry the field to an unbounded size.
+ * Two limits: the word count, which is the published rule, and a character
+ * ceiling behind it, because a word count cannot see the size of a single
+ * word and a paste can be one.
  *
  * It slices the original string rather than rebuilding it from its words.
  * The function this replaced did `words.join(' ')`, so pasting one word over
@@ -413,24 +407,31 @@ const clampToWordLimit = (text: string, maxWords: number): string => {
   let m: RegExpExecArray | null
   while ((m = re.exec(out)) !== null) spans.push([m.index, m.index + m[0].length])
 
-  // 1. Cut at the end of the last word allowed.
+  // Cut at the end of the last word allowed.
   if (spans.length > maxWords) out = out.slice(0, spans[maxWords - 1][1])
 
-  // 2. The word still being typed, once the count is at the limit. Skipped
-  //    when the text ends in a space: that word is finished, and the next
-  //    character starts a new one, which rule 1 refuses.
-  if (spans.length >= maxWords && !/\s$/.test(out)) {
-    const tail = /\S+$/.exec(out)
-    if (tail && tail[0].length > MAX_TRAILING_WORD_CHARS) {
-      out = out.slice(0, tail.index + MAX_TRAILING_WORD_CHARS)
-    }
-  }
-
-  // 3. Characters.
   const maxChars = maxWords * CHARS_PER_WORD
   if (out.length > maxChars) out = out.slice(0, maxChars)
 
   return out
+}
+
+/**
+ * What the field holds after an edit.
+ *
+ * Once the text is at its word limit the field is closed: any edit that
+ * would make it longer is dropped whole and the field keeps what it had.
+ * Not only a new word — a letter added to the last word, or to a word in
+ * the middle, is refused the same way. That is the difference from capping
+ * the length of the word being typed, which still let the 400th word run on
+ * for as long as an applicant held a key down.
+ *
+ * Shortening the text, and replacing a passage with one no longer than it,
+ * both still work, so a full description can still be edited.
+ */
+const applyWordLimit = (previous: string, next: string, maxWords: number): string => {
+  if (next.length > previous.length && countWords(previous) >= maxWords) return previous
+  return clampToWordLimit(next, maxWords)
 }
 
 
@@ -800,10 +801,10 @@ const [orgAchievements, setOrgAchievements] = useState<Achievement[]>(() => [new
 
   const handleNominationChange = (e: ChangeEvent<HTMLTextAreaElement>) => {
     const value = e.target.value
-    const clamped = clampToWordLimit(value, MAX_NOMINATION_WORDS)
-    setNominationReason(clamped)
-    liveUpdate('nominationReason', clamped)
-    noteLimit('nomination', clamped !== value, clamped, MAX_NOMINATION_WORDS)
+    const kept = applyWordLimit(nominationReason, value, MAX_NOMINATION_WORDS)
+    setNominationReason(kept)
+    liveUpdate('nominationReason', kept)
+    noteLimit('nomination', kept !== value, kept, MAX_NOMINATION_WORDS)
   }
 
 const updateAchievement = (
@@ -826,11 +827,16 @@ const removeAchievement = (list: 'personal' | 'org', id: number) => {  // was: s
     (list: 'personal' | 'org', id: number) =>
     (e: ChangeEvent<HTMLTextAreaElement>) => {
       const value = e.target.value
-      const clamped = clampToWordLimit(value, MAX_WORDS)
-      updateAchievement(list, id, { description: clamped })
-      // Past the limit the field stops changing under the cursor. Without a
+      const items = list === 'personal' ? achievements : orgAchievements
+      const previous = items.find((a) => a.id === id)?.description ?? ''
+      const kept = applyWordLimit(previous, value, MAX_WORDS)
+      // Always through updateAchievement, even when nothing changed: it hands
+      // React a new object, which is what puts the refused character back out
+      // of the textarea.
+      updateAchievement(list, id, { description: kept })
+      // At the limit the field stops changing under the cursor. Without a
       // word for it that reads as a broken textarea, not as a full one.
-      noteLimit(`${list}-${id}`, clamped !== value, clamped, MAX_WORDS)
+      noteLimit(`${list}-${id}`, kept !== value, kept, MAX_WORDS)
     }
 
   /**
