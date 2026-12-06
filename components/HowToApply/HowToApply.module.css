@@ -1086,6 +1086,18 @@
   font-size: 0.9rem;
   margin-top: 5px;
 }
+
+/* Shown only when the field has turned text away, so it has to read as a
+   stop rather than as another line of help text.
+
+   Scoped through .applyForm because the form sets a colour on every p it
+   contains, and a bare class loses to that on specificity. */
+.applyForm .wordLimitAlert {
+  color: #ffb3a7;
+  font-size: 0.9rem;
+  font-weight: 600;
+  margin-top: 4px;
+}
 .removeBtn {
   margin-top: 10px;
   background-color: #e74c3c;

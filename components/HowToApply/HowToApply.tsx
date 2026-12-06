@@ -41,10 +41,25 @@ const MAX_NOMINATION_WORDS = 100
 const MAX_FILE_SIZE_MB = 4
 const MAX_ACHIEVEMENTS = 4
 
+/*
+ * A word limit on its own bounds nothing: a "word" is any run of non-space,
+ * so once the count sat at 400 the last word could grow without end and the
+ * counter still read 400/400. These two ceilings are what actually stop it.
+ *
+ * Both are set far above natural writing — prose in either language runs
+ * about six characters to the word, so a genuine 400-word description is
+ * around 2,400 characters — and so neither is ever met by an applicant
+ * writing normally.
+ */
+const CHARS_PER_WORD = 10          // a ceiling allowance, not an average
+const MAX_TRAILING_WORD_CHARS = 50 // the word being typed, once at the limit
+
 // Message colours for the navy form background, matching the field borders.
 // The previous red (#cb4028) was dark enough on #1a3f6b to read as black.
 const MSG_INVALID = '#ffb3a7'
 const MSG_VALID = '#8fe3ae'
+// Full is not wrong, so the counter turns amber at the limit rather than red.
+const MSG_WARN = '#ffd98a'
 
 // ---------- Types ----------
 type FormType = 'personal' | 'organization'
@@ -120,9 +135,10 @@ interface Content {
   paragraph121: string
   paragraph122: string
   paragraph13: string
-  paragraph17: string
-  paragraph171: string
   paragraph18: string
+  limit_reached: string
+  limit_blocked: string
+  limit_blocked_chars: string
   paragraph16: string // Remove
 
   paragraph130: string
@@ -214,9 +230,10 @@ const content: Record<'en' | 'ar', Content> = {
     paragraph121: 'File size exceeded! Must be less than 4MB',
     paragraph122: 'File size:',
     paragraph13: 'Add More Achievement(s)',
-    paragraph17: 'You have exceeded the limit of 400 words!',
-    paragraph171: 'You have exceeded the limit of 100 words!',
     paragraph18: 'words used',
+    limit_reached: 'limit reached',
+    limit_blocked: 'Limit of {n} words reached — the extra text was not added.',
+    limit_blocked_chars: 'This field is full at {n} characters — the extra text was not added.',
     paragraph16: 'Remove',
 
     paragraph130: 'I have read the Non-Disclosure Agreement (NDA)',
@@ -308,9 +325,10 @@ const content: Record<'en' | 'ar', Content> = {
     paragraph121: 'تم تجاوز حجم الملف! يجب أن يكون أقل من 4 ميغابايت',
     paragraph122: 'حجم الملف:',
     paragraph13: 'إضافة إنجاز(ات) أخرى',
-    paragraph17: 'لقد تجاوزت الحد المسموح به وهو 400 كلمة!',
-    paragraph171: 'لقد تجاوزت الحد المسموح به وهو 100 كلمة!',
     paragraph18: 'مستخدمة كلمة',
+    limit_reached: 'تم بلوغ الحد',
+    limit_blocked: 'تم بلوغ الحد المسموح به وهو {n} كلمة — لم تتم إضافة النص الزائد.',
+    limit_blocked_chars: 'امتلأ هذا الحقل عند {n} حرف — لم تتم إضافة النص الزائد.',
     paragraph16: 'يزيل',
 
     paragraph130: 'لقد قرأتُ اتفاقية عدم الإفصاح (NDA)',
@@ -361,8 +379,52 @@ const content: Record<'en' | 'ar', Content> = {
 const countWords = (text: string) =>
   text.trim().split(/\s+/).filter((w) => w.length > 0).length
 
-const truncateWords = (text: string, n: number) =>
-  text.trim().split(/\s+/).filter((w) => w.length > 0).slice(0, n).join(' ')
+/**
+ * Cuts `text` back to the word limit, and returns it untouched when it is
+ * already within every limit — so a caller can tell whether anything was
+ * turned away by comparing the result with what it passed in.
+ *
+ * Three limits, because the word count alone bounds nothing:
+ *
+ *   1. the word count, which is the published rule;
+ *   2. the length of the trailing word once the count is at the limit, which
+ *      is what stopped the 400th word from growing to any length while the
+ *      counter still read 400/400. Only the trailing word, so a long URL
+ *      earlier in the text is left alone;
+ *   3. the total character count, a backstop so no single word anywhere can
+ *      carry the field to an unbounded size.
+ *
+ * It slices the original string rather than rebuilding it from its words.
+ * The function this replaced did `words.join(' ')`, so pasting one word over
+ * the limit came back with every paragraph break and indent flattened.
+ */
+const clampToWordLimit = (text: string, maxWords: number): string => {
+  let out = text
+
+  const re = /\S+/g
+  const spans: Array<[number, number]> = []
+  let m: RegExpExecArray | null
+  while ((m = re.exec(out)) !== null) spans.push([m.index, m.index + m[0].length])
+
+  // 1. Cut at the end of the last word allowed.
+  if (spans.length > maxWords) out = out.slice(0, spans[maxWords - 1][1])
+
+  // 2. The word still being typed, once the count is at the limit. Skipped
+  //    when the text ends in a space: that word is finished, and the next
+  //    character starts a new one, which rule 1 refuses.
+  if (spans.length >= maxWords && !/\s$/.test(out)) {
+    const tail = /\S+$/.exec(out)
+    if (tail && tail[0].length > MAX_TRAILING_WORD_CHARS) {
+      out = out.slice(0, tail.index + MAX_TRAILING_WORD_CHARS)
+    }
+  }
+
+  // 3. Characters.
+  const maxChars = maxWords * CHARS_PER_WORD
+  if (out.length > maxChars) out = out.slice(0, maxChars)
+
+  return out
+}
 
 
 
@@ -398,7 +460,10 @@ export default function HowToApplyPage() {
   const [referrerEmail, setReferrerEmail] = useState('')
   const [referrerPhone, setReferrerPhone] = useState('')
   const [nominationReason, setNominationReason] = useState('')
-  const [nominationMessage, setNominationMessage] = useState({ text: '', color: '#f7f7f7' })
+
+  // Which limited field, if any, last had text turned away. One field at a
+  // time, because only the field being typed into can refuse anything.
+  const [limitHitField, setLimitHitField] = useState<string | null>(null)
 
   // Achievements
 const [achievements, setAchievements] = useState<Achievement[]>(() => [newAchievement()])
@@ -614,7 +679,8 @@ const [orgAchievements, setOrgAchievements] = useState<Achievement[]>(() => [new
   const [prevLang, setPrevLang] = useState(lang)
   if (prevLang !== lang) {
     setPrevLang(lang)
-    setNominationMessage({ text: '', color: '#f7f7f7' })
+    // The word counters read from the field values and `t`, so they follow the
+    // language on their own and need no reset here.
     // Messages are held in the previous language; clear rather than translate.
     setFieldErrors({})
     setTouched({})
@@ -687,20 +753,19 @@ const [orgAchievements, setOrgAchievements] = useState<Achievement[]>(() => [new
   }, [ndaModalOpen])
 
   // ---------- Handlers ----------
+  /**
+   * Records whether a field just refused what was typed or pasted into it,
+   * and clears the note as soon as that same field accepts something again.
+   */
+  const noteLimit = (key: string, refused: boolean) =>
+    setLimitHitField((prev) => (refused ? key : prev === key ? null : prev))
+
   const handleNominationChange = (e: ChangeEvent<HTMLTextAreaElement>) => {
     const value = e.target.value
-    liveUpdate('nominationReason', value)
-    const wordCount = countWords(value)
-    if (wordCount <= MAX_NOMINATION_WORDS) {
-      setNominationReason(value)
-      setNominationMessage({
-        text: `${wordCount}/${MAX_NOMINATION_WORDS} ${t.paragraph18}`,
-        color: MSG_VALID,
-      })
-    } else {
-      setNominationReason(truncateWords(value, MAX_NOMINATION_WORDS))
-      setNominationMessage({ text: t.paragraph171, color: MSG_INVALID })
-    }
+    const clamped = clampToWordLimit(value, MAX_NOMINATION_WORDS)
+    setNominationReason(clamped)
+    liveUpdate('nominationReason', clamped)
+    noteLimit('nomination', clamped !== value)
   }
 
 const updateAchievement = (
@@ -723,13 +788,53 @@ const removeAchievement = (list: 'personal' | 'org', id: number) => {  // was: s
     (list: 'personal' | 'org', id: number) =>
     (e: ChangeEvent<HTMLTextAreaElement>) => {
       const value = e.target.value
-      const wordCount = countWords(value)
-      if (wordCount <= MAX_WORDS) {
-        updateAchievement(list, id, { description: value })
-      } else {
-        updateAchievement(list, id, { description: truncateWords(value, MAX_WORDS) })
-      }
+      const clamped = clampToWordLimit(value, MAX_WORDS)
+      updateAchievement(list, id, { description: clamped })
+      // Past the limit the field stops changing under the cursor. Without a
+      // word for it that reads as a broken textarea, not as a full one.
+      noteLimit(`${list}-${id}`, clamped !== value)
     }
+
+  /**
+   * The line under a word-limited textarea.
+   *
+   * "400/400 words used" on its own does not say that the field has stopped
+   * taking what is being typed, so the count turns amber once the field is
+   * full, and a separate line appears when text was actually turned away.
+   * That line is mounted only in that case, so a screen reader announces it
+   * once rather than reading the count out at every keystroke.
+   */
+  const wordCounter = (key: string, text: string, max: number) => {
+    const count = countWords(text)
+    const maxChars = max * CHARS_PER_WORD
+    const full = count >= max
+    const refused = limitHitField === key
+    return (
+      <>
+        {/* Amber while the field is refusing text, even if the count is short
+            of the limit — a green "272/400" over a field that will take
+            nothing more is the one reading that would be wrong. */}
+        <p
+          className={styles.wordCountMessage}
+          style={{ color: full || refused ? MSG_WARN : MSG_VALID }}
+        >
+          {`${count}/${max} ${t.paragraph18}`}
+          {full ? ` — ${t.limit_reached}` : ''}
+        </p>
+        {refused && (
+          <p className={styles.wordLimitAlert} role="alert">
+            {/* Which ceiling stopped it. Words, nearly always; characters only
+                for text whose words average over ten letters, which is far
+                longer than either language runs. Naming the wrong one would
+                have an applicant counting words to find the fault. */}
+            {full
+              ? t.limit_blocked.replace('{n}', String(max))
+              : t.limit_blocked_chars.replace('{n}', String(maxChars))}
+          </p>
+        )}
+      </>
+    )
+  }
 
   const handleFileChange =
     (list: 'personal' | 'org', id: number) =>
@@ -1007,9 +1112,7 @@ const removeAchievement = (list: 'personal' | 'org', id: number) => {  // was: s
     return (
       <>
         {items.map((a, idx) => {
-          const fieldId = `${reactId}-${list}-${idx}`  
-          const wc = countWords(a.description)
-          const wcOver = wc > MAX_WORDS
+          const fieldId = `${reactId}-${list}-${idx}`
           return (
             <fieldset key={a.id} className={styles.achievementFieldset}>
               <h2 className={styles.guidelineHeading}>{cfg.heading}</h2>
@@ -1039,6 +1142,10 @@ const removeAchievement = (list: 'personal' | 'org', id: number) => {  // was: s
                 id={`desc-${fieldId}`}
                 name={list === 'personal' ? 'description[]' : 'descriptionOrg[]'}
                 rows={5}
+                /* The clamp above is the real limit; this is the browser's
+                   own backstop, so a character past the ceiling never
+                   reaches React in the first place. */
+                maxLength={MAX_WORDS * CHARS_PER_WORD}
                 value={a.description}
                 onChange={(e) => {
                   handleDescriptionChange(list, a.id)(e)
@@ -1048,12 +1155,7 @@ const removeAchievement = (list: 'personal' | 'org', id: number) => {  // was: s
                 {...fieldProps(`${list}Desc${idx}`, a.description)}
               />
               {errorText(`${list}Desc${idx}`)}
-              <p
-                className={styles.wordCountMessage}
-                style={{ color: wcOver ? MSG_INVALID : MSG_VALID }}
-              >
-                {wcOver ? t.paragraph17 : `${wc}/${MAX_WORDS} ${t.paragraph18}`}
-              </p>
+              {wordCounter(`${list}-${a.id}`, a.description, MAX_WORDS)}
 
               <label htmlFor={`upload-${fieldId}`}>
                 {cfg.uploadLabel}
@@ -1271,18 +1373,14 @@ const removeAchievement = (list: 'personal' | 'org', id: number) => {  // was: s
                 <textarea
                   id="nominationreason"
                   name="nominationReason"
+                  maxLength={MAX_NOMINATION_WORDS * CHARS_PER_WORD}
                   value={nominationReason}
                   onChange={handleNominationChange}
                   required={userType === 'referral'}
                   {...fieldProps('nominationReason', nominationReason)}
                 />
                 {errorText('nominationReason')}
-                <p
-                  className={styles.wordCountMessage}
-                  style={{ color: nominationMessage.color }}
-                >
-                  {nominationMessage.text || `0/${MAX_NOMINATION_WORDS} ${t.paragraph18}`}
-                </p>
+                {wordCounter('nomination', nominationReason, MAX_NOMINATION_WORDS)}
               </fieldset>
 
               {/* Personal Information */}

@@ -97,6 +97,19 @@ export function validateApplication(body, formType) {
  */
 export const MAX_ACHIEVEMENTS = 4
 
+/**
+ * The form holds each description to 400 words, but the browser is the only
+ * thing enforcing that: the request carries plain text, so a crafted one can
+ * post a description of any size at all.
+ *
+ * The ceiling is the same one the form applies — 400 words at a generous ten
+ * characters each — expressed in characters because that is what a word
+ * limit cannot bound on its own. Prose runs about six characters to the
+ * word, so an honest 400-word description lands near 2,400 and never meets
+ * it.
+ */
+export const MAX_DESCRIPTION_CHARS = 4000
+
 export function validateAchievements(titles, descs) {
   if (!titles.length) return 'At least one achievement is required.'
   if (titles.length > MAX_ACHIEVEMENTS) {
@@ -105,6 +118,9 @@ export function validateAchievements(titles, descs) {
   for (let i = 0; i < titles.length; i++) {
     if (!isFilled(titles[i])) return `Achievement ${i + 1} is missing a title.`
     if (!isFilled(descs[i])) return `Achievement ${i + 1} is missing a description.`
+    if (String(descs[i]).length > MAX_DESCRIPTION_CHARS) {
+      return `Achievement ${i + 1} description is too long (maximum ${MAX_DESCRIPTION_CHARS} characters).`
+    }
   }
   return null
 }
