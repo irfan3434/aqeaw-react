@@ -72,7 +72,7 @@ export default function EventsArticles() {
         <div className={styles.evHeroGrain}   aria-hidden="true" />
         <div className={styles.evHeroContent}>
           <h1 className={styles.evHeroTitle}>
-            {isAr ? 'جائزة الدكتور عائض القرني للتميز - مناسبات والمقالات' : 'Dr Ayed Alqarni Excellency Award Events & Articles'}
+            {isAr ? 'جائزة الدكتور عائض القرني للتميز - مناسبات ومقالات' : 'Dr Ayed Alqarni Excellency Award Events & Articles'}
           </h1>
           <p className={styles.evHeroSubtitle}>
             {isAr
