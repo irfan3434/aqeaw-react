@@ -76,7 +76,7 @@ export default function EventsArticles() {
           </h1>
           <p className={styles.evHeroSubtitle}>
             {isAr
-              ?  'استكشف مجموعتنا من اللحظات التي لا تُنسى والمقالات الثاقبة ومقاطع الفيديو الملهمة من الحفل'
+              ?  'استكشف مجموعة من اللحظات التي لا تُنسى والمقالات الثاقبة ومقاطع الفيديو الملهمة من الحفل'
               : 'Explore our collection of memorable moments, insightful articles, and inspiring videos from the ceremony'}
           </p>
           <div className={styles.evHeroDivider} aria-hidden="true" />
