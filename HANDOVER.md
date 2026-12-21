@@ -4,13 +4,22 @@ Everything someone needs to pick this up, make a change, and put it live.
 
 ## What the site is made of
 
-| Part | Where it lives | Deployed to |
-| --- | --- | --- |
-| Frontend (Next.js 16, App Router) | repository root | Vercel |
-| Backend API (Express, Mongoose) | `server/` | Heroku, app `aq2026` |
-| Database + uploaded files (GridFS) | — | MongoDB Atlas |
-| User-guide video | — | Cloudflare Stream |
-| Source of both halves | `github.com/irfan3434/aqeaw-react` | — |
+| Part | Repository | Working copy | Deployed to |
+| --- | --- | --- | --- |
+| Frontend (Next.js 16, App Router) | `irfan3434/aqeaw-react` | repository root | Vercel |
+| Backend API (Express, Mongoose) | `irfan3434/aq2026-backend` | the `server/` folder | Heroku, app `aq2026` |
+| Database + uploaded files (GridFS) | — | — | MongoDB Atlas |
+| User-guide video | — | — | Cloudflare Stream |
+
+**These are two separate repositories, not one.** `server/` sits inside the
+frontend's folder but is its own checkout, with its own `.git` and its own
+remote. Run `git remote -v` inside it and you will see `aq2026-backend`.
+
+**The frontend repository also tracks a copy of those same `server/` files.**
+It is a leftover duplicate and it does not deploy anything. Committing a
+backend change there and pushing sends it to the frontend repository, where
+nothing will happen to the API. For anything that has to reach the live API,
+`cd server` first, and commit and push from inside it.
 
 The two halves deploy **separately and in either order**, with one rule: if a
 change needs both, put the backend up first, so the frontend never calls an
@@ -23,7 +32,8 @@ invitations to the person's own email — never share a password.
 
 | System | Where to add them | Level | Needed for |
 | --- | --- | --- | --- |
-| GitHub | repo → Settings → Collaborators → Add people | **Write** | everything below starts here |
+| GitHub — `aqeaw-react` | repo → Settings → Collaborators → Add people | **Write** | the frontend |
+| GitHub — `aq2026-backend` | repo → Settings → Collaborators → Add people | **Write** | the API; a separate invitation |
 | Heroku | dashboard → `aq2026` → Access → Add member | **Collaborator** (free) | deploying the API, reading its config and logs |
 | MongoDB Atlas | Project → Access Manager → Invite to Project | **Project Data Access Read/Write** | reading and fixing live data |
 | Vercel | project → Settings → Members | Member | *usually not needed* — see below |
@@ -46,6 +56,10 @@ your login: sign in, open `/admin/users` (superadmin only) and create one.
 git clone https://github.com/irfan3434/aqeaw-react.git
 cd aqeaw-react
 npm install
+
+# the API is a second repository, checked out inside the first
+git clone https://github.com/irfan3434/aq2026-backend.git server
+cd server && npm install && cd ..
 ```
 
 Node 20 or newer. Two env files, neither of which is in the repo:
@@ -98,20 +112,21 @@ git push origin main
 
 Check the build finished in the Vercel dashboard before telling anyone it is live.
 
-**Backend** — the API is a subdirectory of this repo, so it goes up as a
-subtree. Add the Heroku remote once:
+**Backend** — push the backend repository and Heroku builds it:
 
 ```bash
-heroku git:remote -a aq2026
+cd server
+git push origin main
 ```
 
-then for each deploy:
+A release appears on `aq2026` a minute or two later; `heroku releases --app
+aq2026` lists them. Changes under `server/` do nothing on the live site until
+this runs from inside `server/`.
 
-```bash
-git subtree push --prefix server heroku main
-```
-
-Changes under `server/` do nothing on the live site until this command runs.
+There is also a `heroku` git remote on the frontend repository, left from when
+the backend was deployed as a subtree. Do not use it. Pushing that way sends
+the frontend repository's stale copy of `server/` straight to Heroku and
+overwrites whatever the backend repository last deployed.
 To confirm the deploy landed, open `/health` on the API, which answers
 `{ "ok": true }` when it is up. Its address is whatever Vercel's
 `NEXT_PUBLIC_API_URL` is set to, and `heroku apps:info -a aq2026` prints it as
