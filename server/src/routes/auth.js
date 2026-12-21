@@ -125,6 +125,13 @@ router.post('/admin/login', async (req, res) => {
 
     if (!user || !ok || !user.active) {
       recordFail(ip)
+      // The reply stays the same whichever of the three it was: saying which
+      // would let a stranger work out who has an account here. The reason
+      // goes to the log instead, for whoever runs the server, because from
+      // the browser a disabled account and a mistyped password are the same
+      // sentence, and there was no way to tell them apart.
+      const why = !user ? 'no such username' : !ok ? 'wrong password' : 'account is disabled'
+      console.warn(`[login] rejected "${username}": ${why}`)
       return res.status(401).json({ error: 'Invalid credentials' })
     }
 
