@@ -72,11 +72,11 @@ export default function EventsArticles() {
         <div className={styles.evHeroGrain}   aria-hidden="true" />
         <div className={styles.evHeroContent}>
           <h1 className={styles.evHeroTitle}>
-            {isAr ? 'جائزة الدكتور عائض القرني للتميز - مناسبات ومقالات' : 'Dr Ayed Alqarni Excellency Award Events & Articles'}
+            {isAr ? 'جائزة الدكتور عائض القرني للتميز - مناسبات والمقالات' : 'Dr Ayed Alqarni Excellency Award Events & Articles'}
           </h1>
           <p className={styles.evHeroSubtitle}>
             {isAr
-              ?  'استكشف مجموعة من اللحظات التي لا تُنسى والمقالات الثاقبة ومقاطع الفيديو الملهمة من الحفل'
+              ?  'استكشف مجموعتنا من اللحظات التي لا تُنسى والمقالات الثاقبة ومقاطع الفيديو الملهمة من الحفل'
               : 'Explore our collection of memorable moments, insightful articles, and inspiring videos from the ceremony'}
           </p>
           <div className={styles.evHeroDivider} aria-hidden="true" />
@@ -93,7 +93,7 @@ export default function EventsArticles() {
         <div className={styles.evSummaryInner}>
           <h2 className={styles.evSummaryTitle}>
             {isAr
-              ? 'ملخص حفل وأحداث ومعلومات الدورة الأولى (2025) لجائزة الدكتور عائض القرني للتميز'
+              ? 'ملخص حفل وأحداث ومعلومات الدورة الأولى (2025) لجائزة الدكتورعايض القرني للتميز'
               : 'Summary of the Ceremony, Events, and Information for the First Edition (2025) of the Dr. Ayed Al-Qarni Award for Excellence'}
           </h2>
           <div className={styles.evSummaryDivider} aria-hidden="true" />
