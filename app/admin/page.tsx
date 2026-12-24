@@ -275,6 +275,15 @@ export default function AdminDashboardPage() {
     }
   }
 
+  /**
+   * Only a superadmin may delete an application; the server refuses anyone
+   * else. `role` comes from the server and is null until it answers, so the
+   * button never flashes up for an admin.
+   */
+  const canDelete = role === 'superadmin'
+  /** Admins have nothing to do on a live row, so the column goes with it. */
+  const showActions = view === 'deleted' || canDelete
+
   const resultLabel = (r: Result) =>
     r === 'winner' ? t.winner : r === 'notWinner' ? t.notWinner : t.pending
 
@@ -572,7 +581,7 @@ export default function AdminDashboardPage() {
                   <th>{t.colPhone}</th>
                   <th>{t.colAffiliation}</th>
                   <th>{t.colScore}</th>
-                  <th>{t.colActions}</th>
+                  {showActions && <th>{t.colActions}</th>}
                 </tr>
               </thead>
               <tbody>
@@ -629,44 +638,46 @@ export default function AdminDashboardPage() {
                         <span className={styles.adminScoreNone}>{t.notScored}</span>
                       )}
                     </td>
-                    <td data-label={t.colActions}>
-                      {view === 'deleted' ? (
-                        <div className={styles.adminRowActions}>
-                          <button
-                            type="button"
-                            disabled={busyId === item._id}
-                            onClick={(e) => {
-                              e.stopPropagation()
-                              handleRestore(item)
-                            }}
-                          >
-                            {busyId === item._id ? t.restoring : t.restoreBtn}
-                          </button>
-                          {item.deletedAt && (
-                            <small className={styles.adminDeletedNote}>
-                              {t.deletedNote(
-                                item.deletedBy?.name || '—',
-                                new Date(item.deletedAt).toLocaleDateString()
-                              )}
-                            </small>
-                          )}
-                        </div>
-                      ) : (
-                        <div className={styles.adminRowActions}>
-                          <button
-                            type="button"
-                            className={styles.adminDangerBtn}
-                            disabled={busyId === item._id}
-                            onClick={(e) => {
-                              e.stopPropagation()
-                              handleDelete(item)
-                            }}
-                          >
-                            {busyId === item._id ? t.deleting : t.deleteBtn}
-                          </button>
-                        </div>
-                      )}
-                    </td>
+                    {showActions && (
+                      <td data-label={t.colActions}>
+                        {view === 'deleted' ? (
+                          <div className={styles.adminRowActions}>
+                            <button
+                              type="button"
+                              disabled={busyId === item._id}
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                handleRestore(item)
+                              }}
+                            >
+                              {busyId === item._id ? t.restoring : t.restoreBtn}
+                            </button>
+                            {item.deletedAt && (
+                              <small className={styles.adminDeletedNote}>
+                                {t.deletedNote(
+                                  item.deletedBy?.name || '—',
+                                  new Date(item.deletedAt).toLocaleDateString()
+                                )}
+                              </small>
+                            )}
+                          </div>
+                        ) : (
+                          <div className={styles.adminRowActions}>
+                            <button
+                              type="button"
+                              className={styles.adminDangerBtn}
+                              disabled={busyId === item._id}
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                handleDelete(item)
+                              }}
+                            >
+                              {busyId === item._id ? t.deleting : t.deleteBtn}
+                            </button>
+                          </div>
+                        )}
+                      </td>
+                    )}
                   </tr>
                 ))}
               </tbody>

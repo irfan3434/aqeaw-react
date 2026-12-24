@@ -28,8 +28,8 @@ Accounts live in the `dashboard_users` collection, with one of three roles:
 
 | Role | Can reach |
 | --- | --- |
-| `superadmin` | Everything an admin can, **plus** `/admin/users` — the only role that can create, delete, re-role or reset the password of any account |
-| `admin` | The dashboard: applications, exports, judging settings, evaluations, profile cards. No access to accounts (403 on `/admin/users`) |
+| `superadmin` | Everything an admin can, **plus** `/admin/users` — the only role that can create, delete, re-role or reset the password of any account — and deleting or erasing applications |
+| `admin` | The dashboard: applications, exports, judging settings, evaluations, profile cards. No access to accounts (403 on `/admin/users`) and cannot delete applications, only restore them |
 | `judge` | Only `/judge/*` — candidates anonymised behind a code, no names |
 
 Manage accounts in the dashboard at **`/admin/users`**, which only a superadmin

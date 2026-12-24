@@ -491,8 +491,8 @@ router.delete('/admin/applications/:type/:id/evaluations', async (req, res) => {
 /*  count, export and the judges' queue at once, and a mis-click on a real    */
 /*  applicant can be undone instead of costing them their submission.         */
 /*                                                                            */
-/*  Any admin may delete and restore — both are reversible. Erasing for good  */
-/*  is a superadmin's call, below.                                            */
+/*  Deleting and erasing for good are both a superadmin's call. Any admin may */
+/*  still see the deleted list and restore from it.                           */
 /* -------------------------------------------------------------------------- */
 
 function applicationModel(type) {
@@ -501,8 +501,9 @@ function applicationModel(type) {
   return null
 }
 
-/* DELETE /admin/applications/:type/:id — remove from the lists, keep the record */
-router.delete('/admin/applications/:type/:id', async (req, res) => {
+/* DELETE /admin/applications/:type/:id — remove from the lists, keep the record.
+   Superadmin only: the dashboard hides the button, but this is what enforces it. */
+router.delete('/admin/applications/:type/:id', requireSuperadmin, async (req, res) => {
   try {
     const { type, id } = req.params
     const Model = applicationModel(type)
@@ -553,9 +554,9 @@ router.post('/admin/applications/:type/:id/restore', async (req, res) => {
 /*  DELETE /admin/applications/:type/:id/purge — erase for good.
  *
  *  Superadmin only, and only something already deleted, so erasing always
- *  takes two decisions by two different levels of account rather than one
- *  stray click. Takes the uploaded files and the judges' scores with it,
- *  since neither means anything once the application is gone.             */
+ *  takes two separate decisions rather than one stray click. Takes the
+ *  uploaded files and the judges' scores with it, since neither means
+ *  anything once the application is gone.                                 */
 router.delete('/admin/applications/:type/:id/purge', requireSuperadmin, async (req, res) => {
   try {
     const { type, id } = req.params
