@@ -3,6 +3,7 @@ import { LanguageProvider } from '../lib/LanguageContext'
 import TopBar from '../components/Navbar/TopBar'
 import Navbar from '../components/Navbar/Navbar'
 import Footer from '../components/Footer/Footer'
+import AnnouncementPopup from '../components/AnnouncementPopup/AnnouncementPopup'
 import '../styles/globals.css'
 
 export const metadata: Metadata = {
@@ -38,6 +39,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             {children}
           </main>
           <Footer />
+          <AnnouncementPopup />
         </LanguageProvider>
       </body>
     </html>

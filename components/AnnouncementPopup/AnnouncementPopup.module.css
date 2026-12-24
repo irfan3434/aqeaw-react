@@ -1,0 +1,173 @@
+/* ===== Announcement shown when the site opens ===== */
+/* Colours match the user guide modal. */
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 10060;
+  background: rgba(8, 20, 36, 0.82);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  animation: fadeIn 0.2s ease;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+/* A column, so on a short screen the message scrolls and the button stays put. */
+.dialog {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  max-width: 600px;
+  max-height: 100%;
+  padding: 32px 36px 28px;
+  background: #122f51;
+  border: 1px solid rgba(196, 162, 30, 0.35);
+  border-top: 4px solid #c4a21e;
+  border-radius: 10px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
+  text-align: center;
+  outline: none;
+  animation: riseIn 0.22s ease;
+}
+
+@keyframes riseIn {
+  from { opacity: 0; transform: translateY(12px); }
+  to   { opacity: 1; transform: none; }
+}
+
+.title {
+  flex-shrink: 0;
+  margin-bottom: 18px;
+  font-size: 1.45rem;
+  font-weight: 700;
+  line-height: 1.4;
+  color: #ffcb00;
+}
+
+.message {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(196, 162, 30, 0.6) transparent;
+  font-size: 1.05rem;
+  line-height: 1.75;
+  color: #fff;
+}
+
+:global(html[lang='ar']) .message {
+  line-height: 2;
+}
+
+.message p + p {
+  margin-top: 14px;
+}
+
+.message .signOff {
+  font-weight: 700;
+  color: #e3c44f;
+}
+
+.noWrap {
+  white-space: nowrap;
+}
+
+.closeBtn {
+  flex-shrink: 0;
+  min-width: 150px;
+  min-height: 44px;
+  margin-top: 24px;
+  padding: 10px 32px;
+  background: #c4a21e;
+  border: none;
+  border-radius: 6px;
+  color: #0b1b2e;
+  font-size: 1rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+}
+
+.closeBtn:hover {
+  background: #ffcb00;
+}
+
+.closeBtn:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 3px;
+}
+
+/* ===== Responsive ===== */
+@media (max-width: 767px) {
+  .backdrop {
+    padding: 14px;
+  }
+
+  .dialog {
+    padding: 24px 20px 20px;
+  }
+
+  .title {
+    margin-bottom: 14px;
+    font-size: 1.25rem;
+  }
+
+  .message {
+    font-size: 0.98rem;
+  }
+
+  .closeBtn {
+    margin-top: 18px;
+  }
+}
+
+/* A short screen: a phone held sideways, or a small one whose browser bars take
+   part of the height. Wider and tighter, so the whole message shows without
+   scrolling. */
+@media (max-height: 540px) {
+  .backdrop {
+    padding: 10px;
+  }
+
+  .dialog {
+    max-width: 760px;
+    padding: 14px 20px;
+  }
+
+  .title {
+    margin-bottom: 6px;
+    font-size: 1.15rem;
+  }
+
+  .message {
+    font-size: 0.92rem;
+    line-height: 1.5;
+  }
+
+  :global(html[lang='ar']) .message {
+    line-height: 1.7;
+  }
+
+  .message p + p {
+    margin-top: 8px;
+  }
+
+  .closeBtn {
+    margin-top: 12px;
+    padding-block: 8px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .backdrop,
+  .dialog {
+    animation: none;
+  }
+}
