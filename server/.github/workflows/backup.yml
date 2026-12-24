@@ -1,0 +1,102 @@
+# Daily backup of the production database.
+#
+# Why this exists: on 6 December 2026 the whole database was emptied by a
+# direct connection, and nothing could be restored, because the Atlas cluster
+# is on the free tier and free clusters have no snapshots. This workflow is
+# the replacement for those snapshots.
+#
+# The dump is encrypted before it leaves the runner, so the artifact that
+# GitHub stores is ciphertext, not applicants' names, emails and documents.
+# Losing the passphrase means losing the backups, so keep it somewhere other
+# than this repository.
+#
+# To restore, download an artifact, then:
+#   openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 \
+#     -in aqeaw-YYYY-MM-DD.archive.enc -out dump.archive -pass pass:'<passphrase>'
+#   mongorestore --uri="<uri>" --archive=dump.archive --gzip \
+#     --nsFrom 'test.*' --nsTo 'restored.*'
+# Restoring into `restored` rather than `test` means the live data is never
+# touched: compare the two, then move across what you need.
+
+name: Daily database backup
+
+on:
+  schedule:
+    - cron: '0 1 * * *' # 01:00 UTC every day
+  workflow_dispatch: # and on demand, from the Actions tab
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Install the MongoDB database tools
+        run: |
+          set -euo pipefail
+          curl -fsSL https://pgp.mongodb.com/server-8.0.asc \
+            | sudo gpg -o /usr/share/keyrings/mongodb.gpg --dearmor
+          CODENAME="$(. /etc/os-release && echo "$VERSION_CODENAME")"
+          echo "deb [ arch=amd64,arm64 signed-by=/usr/share/keyrings/mongodb.gpg ] https://repo.mongodb.org/apt/ubuntu ${CODENAME}/mongodb-org/8.0 multiverse" \
+            | sudo tee /etc/apt/sources.list.d/mongodb.list
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq mongodb-database-tools
+          mongodump --version | head -1
+
+      - name: Dump the database
+        env:
+          MONGODB_URI: ${{ secrets.MONGODB_URI }}
+        run: |
+          set -euo pipefail
+          if [ -z "${MONGODB_URI:-}" ]; then
+            echo "::error::The MONGODB_URI secret is not set on this repository."
+            exit 1
+          fi
+          # stderr carries the per-collection document counts; keep them, they
+          # are the record of what the database held on this date.
+          mongodump --uri="$MONGODB_URI" --archive=dump.archive --gzip 2> dump.log
+          cat dump.log
+
+      - name: Record what was in it, and refuse an empty backup
+        run: |
+          set -euo pipefail
+          SIZE=$(stat -c%s dump.archive)
+          echo "## Backup $(date -u +%Y-%m-%d)" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "Archive: $(numfmt --to=iec "$SIZE")" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          grep -oP 'done dumping \S+ \(\d+ documents?\)' dump.log >> "$GITHUB_STEP_SUMMARY" || true
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          # A dump this small means the database is empty or the dump failed
+          # quietly. Either way it must not pass silently: a green tick on a
+          # worthless backup is worse than no backup, because it is believed.
+          if [ "$SIZE" -lt 100000 ]; then
+            echo "::error::Dump is only ${SIZE} bytes. The database may be empty or unreachable."
+            exit 1
+          fi
+
+      - name: Encrypt
+        env:
+          PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          if [ -z "${PASSPHRASE:-}" ]; then
+            echo "::error::The BACKUP_PASSPHRASE secret is not set on this repository."
+            exit 1
+          fi
+          openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt \
+            -in dump.archive -out "aqeaw-$(date -u +%Y-%m-%d).archive.enc" \
+            -pass env:PASSPHRASE
+          rm -f dump.archive dump.log
+
+      - name: Keep it
+        uses: actions/upload-artifact@v4
+        with:
+          name: aqeaw-backup-${{ github.run_id }}
+          path: '*.archive.enc'
+          retention-days: 90
+          if-no-files-found: error
