@@ -317,7 +317,7 @@ const content: Record<'en' | 'ar', Content> = {
     paragraph2: 'البريد الإلكتروني',
     paragraph3: 'رقم الجوال',
     paragraph4: 'بلقرن و محافظة بلقرن : ',
-    paragraph5: 'السرة',
+    paragraph5: 'السراة',
     paragraph6: 'تهامة',
     paragraph15: 'بلقرن و محافظة بلقرن',
 
