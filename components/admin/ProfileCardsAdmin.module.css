@@ -54,7 +54,7 @@
 
 .preview {
   position: sticky;
-  top: 16px;
+  top: 187px; /* clears the fixed site header */
 }
 
 .form {

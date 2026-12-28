@@ -79,7 +79,7 @@ export default function ProfileCard({ card, photoSrc }: { card: ProfileCardData;
             <span className={styles.diamond} />
           </div>
 
-          <div className={`${styles.ribbon} ${card.rank.trim() ? '' : styles.ribbonNoRank}`}>
+          <div className={styles.ribbon}>
             {card.rank.trim() && <span className={styles.rank}>{card.rank}</span>}
             <span className={styles.rname}>{card.rname}</span>
           </div>
