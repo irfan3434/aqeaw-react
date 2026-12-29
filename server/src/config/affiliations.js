@@ -18,9 +18,9 @@
 export const AFFILIATIONS = [
   {
     code: 'alsaraa',
-    ar: 'السرة',
+    ar: 'السراة',
     en: 'Al-Saraa',
-    legacy: ['Al-Saraa', 'السرة', 'السراة', 'محافظة بلقرن والسراة'],
+    legacy: ['Al-Saraa', 'السراة', 'السراة', 'محافظة بلقرن والسراة'],
   },
   {
     code: 'tahamah',
