@@ -35,13 +35,12 @@ const content = {
     newTitle: 'New card',
     editTitle: 'Edit card',
     photo: 'Photo',
-    choosePhoto: 'Choose photo',
+    choosePhoto: 'Upload photo',
     removePhoto: 'Remove photo',
-    cutout: 'No background',
     circle: 'In a circle',
-    photoHint: 'A transparent PNG (person without background) gives the original look. Any normal photo works with "In a circle".',
-    tag: 'Word in the blue corner',
-    rank: 'Rank or title (above the name in the gold ribbon)',
+    photoHint: 'Choose a clear photo (PNG, JPEG or WebP). It appears inside a circle on the card.',
+    tag: 'A fixed word for all winners, reflecting the spirit and motto of the current edition',
+    rank: 'Rank or title (e.g. Engineer – Doctor – Physician – Professor)',
     rname: 'Name in the gold ribbon',
     h1: 'Main headline (first line)',
     h2: 'Gold line',
@@ -79,13 +78,12 @@ const content = {
     newTitle: 'بطاقة جديدة',
     editTitle: 'تعديل البطاقة',
     photo: 'الصورة',
-    choosePhoto: 'اختيار صورة',
+    choosePhoto: 'حمّل الصورة',
     removePhoto: 'إزالة الصورة',
-    cutout: 'بدون خلفية',
     circle: 'داخل دائرة',
-    photoHint: 'صورة PNG شفافة (الشخص بدون خلفية) تعطي نفس شكل التصميم. أي صورة عادية تعمل بخيار «داخل دائرة».',
-    tag: 'الكلمة في الجزء الأزرق',
-    rank: 'الرتبة أو المسمى (فوق الاسم في الشريط الذهبي)',
+    photoHint: 'اختر صورة واضحة بصيغة PNG أو JPEG أو WebP. تظهر الصورة داخل دائرة في البطاقة.',
+    tag: 'كلمة ثابتة لجميع الفائزين تمثل روح وشعار الدورة الحالية',
+    rank: 'الرتبة أو اللقب (مثل مهندس – دكتور – طبيب – أستاذ)',
     rname: 'الاسم في الشريط الذهبي',
     h1: 'العنوان الرئيسي (السطر الأول)',
     h2: 'السطر الذهبي',
@@ -307,12 +305,11 @@ export default function ProfileCardsAdminPage() {
                       </button>
                     )}
                     <div className={pc.seg} role="radiogroup" aria-label={t.photo}>
-                      {(['cutout', 'circle'] as const).map((m) => (
-                        <label key={m}>
-                          <input type="radio" name="mode" checked={d.mode === m} onChange={() => set('mode', m)} />
-                          {t[m]}
-                        </label>
-                      ))}
+                      {/* Only one style is offered. Older cards saved without a circle keep their look until this is clicked. */}
+                      <label>
+                        <input type="radio" name="mode" checked={d.mode === 'circle'} onChange={() => set('mode', 'circle')} />
+                        {t.circle}
+                      </label>
                     </div>
                   </div>
                   <p className={pc.hint}>{t.photoHint}</p>

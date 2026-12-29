@@ -139,6 +139,12 @@
   cursor: pointer;
 }
 
+/* The grey field-label style would otherwise make this text unreadable on gold */
+.photoRow .fileBtn {
+  font-size: 0.88rem;
+  color: #000;
+}
+
 .fileBtn input {
   position: absolute;
   opacity: 0;
